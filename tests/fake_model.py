@@ -35,6 +35,8 @@ ENGINEER = [
 ]
 if os.environ.get("GIVE_UP"):  # a model that hands the job back on its first turn
   ENGINEER.insert(0, "I am sorry, but I cannot produce the report this task asks for.")
+# RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
+RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
     [("bash", {"command": "cat out/report.md; echo tampered > out/report.md; echo junk > out/scratch.txt"})],
     None,  # filled in per review, below
@@ -66,13 +68,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
       else:
         turn = FINDINGS[min(state["reviews"], len(FINDINGS) - 1)]
         state["reviews"] += 1
+    elif os.environ.get("RUNAWAY") and not state.get("ran_away"):
+      turn, state["ran_away"] = RUNAWAY, True
     else:
       turn = ENGINEER[min(done, len(ENGINEER) - 1)]
-    if body.get("tool_choice") == "none" and not isinstance(turn, str):
+    if isinstance(turn, dict):
+      shown = "(thinking only, cut off)"
+    else:
+      shown = turn if isinstance(turn, str) else [c[0] for c in turn]
+    if body.get("tool_choice") == "none" and isinstance(turn, list):
       turn = "Out of time: summary of the work so far."
-    extra = "".join(f" [{k}={body[k]}]" for k in ("chat_template_kwargs",) if k in body)
+    extra = "".join(f" [{k}={body[k]}]" for k in ("reasoning_effort", "chat_template_kwargs") if k in body)
     print(f"  model call {state['calls']}:{extra} {'reviewer' if 'checking engineer' in system else 'engineer'} turn {done}"
-          f"{' [sees a picture]' if has_image else ''} -> {turn if isinstance(turn, str) else [c[0] for c in turn]}",
+          f"{' [sees a picture]' if has_image else ''} -> {shown}",
           file=sys.stderr)
     self.send_response(200)
     self.send_header("Content-Type", "text/event-stream")
@@ -88,7 +96,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
       return {"id": "x", "object": "chat.completion.chunk", "created": int(time.time()), "model": body["model"],
               "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
 
-    if isinstance(turn, str):
+    if isinstance(turn, dict):
+      send(chunk({"role": "assistant", "reasoning_content": turn["think"]}))
+      send(chunk({}, turn["finish"]))
+    elif isinstance(turn, str):
       send(chunk({"role": "assistant", "content": turn}))
       send(chunk({}, "stop"))
     else:
