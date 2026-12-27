@@ -63,6 +63,7 @@ def summary(cell, run):
   meta = next(pathlib.Path("/mnt/ple/.cache").rglob("task.toml.metadata"), None) if os.path.isdir("/mnt/ple") else None
   summed = {
       "id": cell["id"],
+      "attempt": cell.get("attempt", 1),
       "task": cell["task"],
       "model": cell["model"]["alias"],
       "model_file": cell["model"]["file"],

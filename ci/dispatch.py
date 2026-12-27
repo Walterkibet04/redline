@@ -35,6 +35,7 @@ def cells(plan):
                 "env": {**plan["configs"][config], **batch.get("env", {})},
                 "minutes": batch.get("minutes", plan["minutes"]),
                 "publish": bool(batch.get("publish", False)),
+                "ref": batch.get("ref", plan.get("ref", "")),  # the commit of this repository the cell runs
                 "kit": plan["kit"],
                 "llama": plan["llama"],
             }
@@ -42,31 +43,43 @@ def cells(plan):
 
 def main():
   plan = json.loads(pathlib.Path("plan/queue.json").read_text())
-  git("fetch", "-q", "--prune", "origin", "+refs/runs/claim/*:refs/runs/claim/*", check=False)
-  done = {line.split("refs/runs/done/", 1)[1] for line in git("ls-remote", "origin", "refs/runs/done/*").splitlines()}
+  git("fetch", "-q", "--prune", "origin", "+refs/runs/claim/*:refs/runs/claim/*", "+refs/runs/done/*:refs/runs/done/*",
+      check=False)
+  done = {}
+  for ref in git("for-each-ref", "--format=%(refname)", "refs/runs/done").splitlines():
+    try:
+      done[ref.split("refs/runs/done/", 1)[1]] = json.loads(git("show", f"{ref}:summary.json"))
+    except (subprocess.CalledProcessError, ValueError):
+      done[ref.split("refs/runs/done/", 1)[1]] = {}
   git("hash-object", "-t", "tree", "-w", "/dev/null")  # the empty tree, for the claims
   now, taken = time.time(), set()
   for ref in git("for-each-ref", "--format=%(refname) %(committerdate:unix)", "refs/runs/claim").splitlines():
     name, stamp = ref.rsplit(" ", 1)
     if now - int(stamp) < CLAIM_SECONDS:
       taken.add(name.split("refs/runs/claim/", 1)[1])
-  free = max(0, plan.get("slots", 16) - len(taken - done))
-  picked = []
+  free = max(0, plan.get("slots", 16) - len(taken))
+  picked, waiting, finished = [], 0, 0
   for cell in cells(plan):
+    if cell["id"] in taken:
+      continue
+    before = done.get(cell["id"])
+    if before is not None:
+      # A cell that ended without a measurement (the machine or the evaluator failed) gets another try.
+      if before.get("measured") is True or before.get("attempt", 1) >= plan.get("attempts", 2):
+        finished += 1
+        continue
+    cell["attempt"] = 1 if before is None else before.get("attempt", 1) + 1
     if len(picked) >= free:
-      break
-    if cell["id"] in done or cell["id"] in taken:
+      waiting += 1
       continue
     commit = git("-c", "user.name=runs", "-c", "user.email=runs@users.noreply.github.com",
                  "commit-tree", EMPTY_TREE, "-m", cell["id"])
     pushed = subprocess.run(["git", "push", "-q", "origin", f"+{commit}:refs/runs/claim/{cell['id']}"], check=False)
     if pushed.returncode == 0:
       picked.append(cell)
-  left = sum(1 for c in cells(plan) if c["id"] not in done) - len(picked) - len(taken - done)
-  print(f"{len(done)} done, {len(taken - done)} running, {len(picked)} started now, {max(left, 0)} waiting",
-        file=sys.stderr)
+  print(f"{finished} finished, {len(taken)} running, {len(picked)} started now, {waiting} waiting", file=sys.stderr)
   for cell in picked:
-    print("  start " + cell["id"], file=sys.stderr)
+    print(f"  start {cell['id']}" + (f" (try {cell['attempt']})" if cell["attempt"] > 1 else ""), file=sys.stderr)
   print("cells=" + json.dumps(picked))
   print(f"count={len(picked)}")
 
