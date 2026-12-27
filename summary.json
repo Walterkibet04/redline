@@ -1,0 +1,35 @@
+{
+ "id": "smoke.data-center-site-model.gemma.redline.1",
+ "task": "data-center-site-model",
+ "model": "gemma-4-26b",
+ "model_file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+ "config": "redline",
+ "env": {
+  "COMPACT_AT_TOKENS": "20000",
+  "MAX_OUTPUT_TOKENS": "6000",
+  "RESULT_CHARS": "8000",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 75,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 4474,
+ "tokens": {
+  "input": 48451,
+  "cache": 38359,
+  "output": 15486
+ },
+ "judge_model": "gemma-4-26b",
+ "model_calls": 0,
+ "wall_minutes": 84.3,
+ "commit": "64a8dcc64b6ad9355bfb565adf2b0bc1c7475897",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "date": "2026-12-27T19:01:41Z"
+}
