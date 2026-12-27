@@ -39,6 +39,7 @@ SEES = on("SEES")  # off for a model that takes no pictures: look then returns t
 MAX_MINUTES = float(os.environ.get("MAX_MINUTES", "0"))  # a shorter time limit of our own, for test runs; 0 is none
 RESULT_CHARS = int(os.environ.get("RESULT_CHARS", "0"))  # a tighter cap on one tool result, for small models; 0 is none
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
+EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
 REVIEW_SHARE = 0.25  # of the time left, at most, for one review
 MIN_ROUND_SEC = 420  # no new round starts with less time than this before the wrap-up
@@ -113,6 +114,11 @@ You have about {minutes} minutes. Finish with a JSON list and nothing else. One 
 "fix": "what to do"}}]
 Use "must" only for something you verified that breaks the brief, a code or a project document. Answer [] if the work \
 can be issued."""
+
+EMPTY = """Nothing has been delivered yet: no file has been created or changed, so as it stands the job scores zero. \
+An imperfect deliverable scores more than none, and you have {minutes} minutes left. Read the project documents, write a \
+first complete version of every file the brief asks for, at the exact path it names, then improve it. Answer again \
+only when the files exist. (If the brief asks for no file at all, give your full answer again.)"""
 
 SENT_BACK = """Your work came back with marks. Fix each one in the delivered files, or, if a mark is wrong, say why in \
 your final answer. Change nothing that is already right. Never drop or loosen a check to make it pass: fix the work. \
@@ -465,7 +471,7 @@ class Redline(Desk):
         {"role": "user", "content": brief},
     ]
     for turn in range(MAX_ROUNDS + 1):
-      answer = await self.work()
+      answer = await self.insist(await self.work())
       if answer is None:
         return await self.close("Time is almost up.")
       session.final_message = answer
@@ -476,6 +482,19 @@ class Redline(Desk):
         break
       self.messages.append({"role": "user", "content": SENT_BACK.format(marks=sheet)})
     return await self.issue()
+
+  async def insist(self, answer: str | None) -> str | None:
+    """Sends the engineer back to work while there is an answer but nothing delivered."""
+    for _ in range(EMPTY_HANDED):
+      if answer is None or self.versions or self.mcp or await self.files():
+        break
+      left = self.session.time_left()
+      await self.session.log("an answer, but no file: sent back to work")
+      self.messages.append(
+          {"role": "user", "content": EMPTY.format(minutes="plenty of" if left is None else int(left // 60))}
+      )
+      answer = await self.work()
+    return answer
 
   def roots(self) -> list[str]:
     """The folders worth surveying: the working directory and any the brief names."""
