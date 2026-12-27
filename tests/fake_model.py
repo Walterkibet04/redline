@@ -70,7 +70,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
       turn = ENGINEER[min(done, len(ENGINEER) - 1)]
     if body.get("tool_choice") == "none" and not isinstance(turn, str):
       turn = "Out of time: summary of the work so far."
-    print(f"  model call {state['calls']}: {'reviewer' if 'checking engineer' in system else 'engineer'} turn {done}"
+    extra = "".join(f" [{k}={body[k]}]" for k in ("chat_template_kwargs",) if k in body)
+    print(f"  model call {state['calls']}:{extra} {'reviewer' if 'checking engineer' in system else 'engineer'} turn {done}"
           f"{' [sees a picture]' if has_image else ''} -> {turn if isinstance(turn, str) else [c[0] for c in turn]}",
           file=sys.stderr)
     self.send_response(200)
