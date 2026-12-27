@@ -1,0 +1,65 @@
+name: dev
+
+# Runs the practice jobs listed in plan/queue.json on free test machines, each with a local open-weight model.
+# One job of this workflow is one cell of the plan (a practice job, a model, a set of harness switches). When a
+# cell ends it starts this workflow again, so the plan is worked through a few cells at a time.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["plan/**"]
+  schedule:
+    - cron: "23 * * * *"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dev-plan
+    outputs:
+      cells: ${{ steps.pick.outputs.cells }}
+      count: ${{ steps.pick.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: python3 ci/dispatch.py >> "$GITHUB_OUTPUT"
+
+  cell:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    name: ${{ matrix.id }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.cells) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      LLAMA_REF: ${{ matrix.llama }}
+      CELL: ${{ toJson(matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The cell
+        run: |
+          sudo mkdir -p /mnt/llama/bin && sudo chown -R "$USER" /mnt/llama
+          printf '%s' "$CELL" > "$RUNNER_TEMP/cell.json"
+          echo "cpu=$(grep -m1 flags /proc/cpuinfo | sha256sum | cut -c1-12)" >> "$GITHUB_ENV"
+      - name: llama.cpp from an earlier build on the same kind of processor
+        uses: actions/cache@v4
+        with:
+          path: /mnt/llama/bin
+          key: llama-${{ matrix.llama }}-${{ env.cpu }}
+      - name: Run
+        run: bash ci/cell.sh "$RUNNER_TEMP/cell.json"
+      - name: Send the results back
+        if: always()
+        run: bash ci/send.sh "$RUNNER_TEMP/cell.json"
+      - name: Start what is next in the plan
+        if: always()
+        run: gh workflow run dev.yml --ref "$GITHUB_REF_NAME" || true

@@ -3,8 +3,6 @@ name: bench
 # Measures how fast the open-weight models run on a free test machine. Uses no task data.
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/bench.yml", "ci/bench.py", "ci/llama.sh"]
 
 permissions:
   contents: write
