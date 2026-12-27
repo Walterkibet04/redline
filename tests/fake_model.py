@@ -8,6 +8,7 @@ picked by how many assistant turns the conversation already holds, so a script r
 
 import http.server
 import json
+import os
 import sys
 import threading
 import time
@@ -32,6 +33,8 @@ ENGINEER = [
     "Delivered out/report.md. Total 88 kVA, under the 90 kVA limit of spec 2.1; basis added.",
     "Done.",
 ]
+if os.environ.get("GIVE_UP"):  # a model that hands the job back on its first turn
+  ENGINEER.insert(0, "I am sorry, but I cannot produce the report this task asks for.")
 REVIEWER = [
     [("bash", {"command": "cat out/report.md; echo tampered > out/report.md; echo junk > out/scratch.txt"})],
     None,  # filled in per review, below
