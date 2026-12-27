@@ -1,0 +1,38 @@
+{
+ "id": "smoke.data-center-site-model.gptoss.plain.1",
+ "task": "data-center-site-model",
+ "model": "gpt-oss-20b",
+ "model_file": "gpt-oss-20b-MXFP4.gguf",
+ "config": "plain",
+ "env": {
+  "COMPACT_AT_TOKENS": "20000",
+  "MAX_OUTPUT_TOKENS": "6000",
+  "RESULT_CHARS": "8000",
+  "SEES": "0",
+  "REASONING_EFFORT": "low",
+  "SURVEY": "0",
+  "LOOK": "0",
+  "REGISTER": "0",
+  "REVIEW": "0"
+ },
+ "agent_minutes": 45,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 116,
+ "tokens": {
+  "input": 1352,
+  "output": 70
+ },
+ "judge_model": "gpt-oss-20b",
+ "model_calls": 0,
+ "wall_minutes": 13.2,
+ "commit": "64a8dcc64b6ad9355bfb565adf2b0bc1c7475897",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "date": "2026-12-27T17:50:43Z"
+}
