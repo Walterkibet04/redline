@@ -59,7 +59,7 @@ def summary(cell, run):
   log = run / "llama.log"
   if not log.exists() and pathlib.Path("/mnt/llama/server.log").exists():
     log.write_bytes(pathlib.Path("/mnt/llama/server.log").read_bytes())
-  calls = log.read_text(errors="replace").count("chat/completions") if log.exists() else None
+  calls = log.read_text(errors="replace").count("prompt eval time") if log.exists() else None
   meta = next(pathlib.Path("/mnt/ple/.cache").rglob("task.toml.metadata"), None) if os.path.isdir("/mnt/ple") else None
   summed = {
       "id": cell["id"],

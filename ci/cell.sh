@@ -56,7 +56,8 @@ step "run: up to $minutes minutes for the agent, then grading"
 (
   while sleep 300; do
     echo "[$(date -u +%H:%M:%S)]   $(free -m | awk 'NR==2 {print $7}') MB free," \
-      "$(grep -c 'chat/completions' /mnt/llama/server.log || true) model calls so far"
+      "$(grep -c 'prompt eval time' /mnt/llama/server.log || true) model calls answered," \
+      "$(docker ps -q 2> /dev/null | wc -l) containers up"
   done
 ) &
 beat=$!
