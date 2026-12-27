@@ -36,11 +36,20 @@ def on(name: str) -> bool:
 
 
 SURVEY, LOOK, REGISTER, REVIEW = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", "REVIEW"))
+# The two smaller rules: no answer is accepted while nothing has been delivered, and a turn that is all thinking
+# brings the effort down.
+GUARD = on("GUARD")
 SEES = on("SEES")  # off for a model that takes no pictures: look then returns the page's text only
 MAX_MINUTES = float(os.environ.get("MAX_MINUTES", "0"))  # a shorter time limit of our own, for test runs; 0 is none
 RESULT_CHARS = int(os.environ.get("RESULT_CHARS", "0"))  # a tighter cap on one tool result, for small models; 0 is none
 # Extra fields for every model request, as JSON: test runs use it to switch a local model's thinking off.
 REQUEST_EXTRA = json.loads(os.environ.get("REQUEST_EXTRA") or "{}")
+# How hard the model thinks at each moment of the job, e.g. "open=high,work=low,marks=high,review=medium". The moments
+# are: open (the first call, on the brief), work (an ordinary turn), marks (the first call after the work is sent
+# back) and review (the second engineer). A moment left out keeps the endpoint's own setting; with no plan at all,
+# every call is made as the kit's loop makes it.
+EFFORT_PLAN = dict(part.split("=", 1) for part in os.environ.get("EFFORT_PLAN", "").split(",") if "=" in part)
+LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
@@ -223,6 +232,10 @@ class Register:
     return [k for k, e in self.sorted() if e["kind"] in kinds and e.get("holds") is False]
 
 
+def rank(effort: str | None) -> int:
+  return LEVELS.index(effort) if effort in LEVELS else LEVELS.index("high")
+
+
 class Plain(base.Agent):
   """The kit's reference loop, with nothing changed in how it works.
 
@@ -265,6 +278,7 @@ class Desk(Plain):
     super().__init__(session)
     self.pictures: list[dict[str, Any]] = []  # waiting to be shown after the tool results
     self.sees = LOOK and SEES
+    self.marked, self.ceiling, self.usual = False, None, dict(self.effort)
     self.spent = 0.0
     if LOOK:
       self.tools.append(LOOK_TOOL)
@@ -300,6 +314,47 @@ class Desk(Plain):
   def speaks(self) -> bool:
     """Whether what this agent says now should stand as the job's final message if the run is cut short."""
     return False
+
+  def moment(self) -> str:
+    """Names where the job stands, for the effort plan."""
+    if self.turns == 0:
+      return "open"
+    marked, self.marked = self.marked, False
+    return "marks" if marked else "work"
+
+  def think(self, effort: str) -> None:
+    """Asks for `effort` on the calls that follow, in the way the endpoint takes it."""
+    if not self.effort:  # the endpoint refused the setting earlier
+      return
+    self.effort = {**self.effort, "reasoning_effort": effort}
+    extra = self.effort.get("extra_body") or {}
+    kwargs = extra.get("chat_template_kwargs") or {}
+    if "enable_thinking" in kwargs:  # a local model whose template has a switch instead of levels
+      on = effort not in ("none", "off", "minimal")
+      self.effort["extra_body"] = {**extra, "chat_template_kwargs": {**kwargs, "enable_thinking": on}}
+
+  def pace(self) -> None:
+    """Follows the effort plan, never above the level a runaway has brought the job down to."""
+    if not self.effort or not (EFFORT_PLAN or self.ceiling):
+      return
+    want = EFFORT_PLAN.get(self.moment())
+    if self.ceiling is not None and rank(want or self.usual.get("reasoning_effort")) > rank(self.ceiling):
+      want = self.ceiling
+    if want:
+      self.think(want)
+    else:
+      self.effort = dict(self.usual)  # a moment the plan leaves out: as the endpoint is usually asked
+
+  async def calm(self) -> None:
+    """After a turn that was all thinking and no act: less effort from here on."""
+    now = (self.effort or {}).get("reasoning_effort")
+    kwargs = ((self.effort or {}).get("extra_body") or {}).get("chat_template_kwargs") or {}
+    if "enable_thinking" in kwargs:  # a switch, not levels: off
+      self.ceiling = "none"
+    else:
+      self.ceiling = LEVELS[max(rank(now) - 1, LEVELS.index("low"))]
+    self.think(self.ceiling)
+    await self.session.log(f"a whole turn went on thinking: effort {now} -> {self.ceiling}")
 
   def show_pictures(self) -> None:
     self.messages += self.pictures
@@ -354,6 +409,7 @@ class Desk(Plain):
       if MAX_COST and self.spent >= MAX_COST:
         await self.session.log(f"spent ${self.spent:.2f}, the limit for one task")
         return None
+      self.pace()
       try:
         reply = await self.complete(head=head, reserve=max(self.finish_margin, until))
       except (base.OutOfTime, base.CutOff):
@@ -375,6 +431,16 @@ class Desk(Plain):
         if base.visible(reply.text) or nudges >= 2:
           return text
         nudges += 1
+        if reply.finish == "length" and GUARD:  # the whole allowance went on thinking
+          await self.calm()
+          self.messages.append({
+              "role": "user",
+              "content": (
+                  "Your last turn used its whole output allowance on thinking and did nothing. Settle on the next"
+                  " step and take it now with one tool call; work in small steps from here."
+              ),
+          })
+          continue
         self.messages.append({"role": "user", "content": "Go on with the job. When it is done, give your answer."})
         continue
       nudges, head = 0, ""
@@ -404,6 +470,9 @@ class Reviewer(Desk):
     self.label = "review turn"
     # reads only: no write_file, no edit_file, and of the task's own tools only those that look things up
     self.tools = [t for t in self.tools if t["function"]["name"] in ("bash", "read_file", "look")]
+
+  def moment(self) -> str:
+    return "review"
 
   async def connect_mcp(self) -> str:
     text = await super().connect_mcp()
@@ -512,11 +581,12 @@ class Redline(Desk):
       if not sheet or turn == MAX_ROUNDS or (left is not None and left < self.finish_margin + MIN_ROUND_SEC):
         break
       self.messages.append({"role": "user", "content": SENT_BACK.format(marks=sheet)})
+      self.marked = True
     return await self.issue()
 
   async def insist(self, answer: str | None) -> str | None:
     """Sends the engineer back to work while there is an answer but nothing delivered."""
-    for _ in range(EMPTY_HANDED):
+    for _ in range(EMPTY_HANDED if GUARD else 0):
       if answer is None or self.versions or self.mcp or await self.files():
         break
       left = self.session.time_left()
@@ -524,6 +594,7 @@ class Redline(Desk):
       self.messages.append(
           {"role": "user", "content": EMPTY.format(minutes="plenty of" if left is None else int(left // 60))}
       )
+      self.marked = True
       answer = await self.work()
     return answer
 
@@ -720,7 +791,7 @@ def shorten_clock(session: taskbridge.Session) -> None:
 
 async def solve(session: taskbridge.Session) -> str:
   shorten_clock(session)
-  if not (SURVEY or LOOK or REGISTER or REVIEW):
+  if not (SURVEY or LOOK or REGISTER or REVIEW or GUARD):
     return await Plain(session).run()  # the kit's own loop, for comparison
   try:
     return await Redline(session).run()
