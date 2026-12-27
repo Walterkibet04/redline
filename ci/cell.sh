@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs one cell of the test plan on this machine: one practice job, one local open-weight model, one set of
+# switches. Everything the run writes goes to /mnt/run, which ci/send.sh seals before it leaves the machine.
+#
+# This log is public and the practice jobs are not, so nothing a job contains may be printed here: the run's
+# own output goes to files, and only times, sizes and scores are echoed.
+#   bash ci/cell.sh <cell.json>
+set -euo pipefail
+cell="$1"
+get() { python3 ci/cell.py get "$cell" "$1"; }
+step() { echo "[$(date -u +%H:%M:%S)] $*"; }
+run=/mnt/run
+sudo mkdir -p "$run" && sudo chown "$USER" "$run"
+date -u +%s > "$run/started"
+task=$(get task); minutes=$(get minutes)
+
+step "room: more swap, a bigger disk for Docker"
+sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap -q /mnt/swap2 \
+  && sudo swapon /mnt/swap2 || true
+sudo systemctl stop docker docker.socket
+sudo mkdir -p /mnt/docker /etc/docker
+echo '{"data-root": "/mnt/docker"}' | sudo tee /etc/docker/daemon.json > /dev/null
+sudo systemctl start docker
+free -m | awk 'NR>1 {print "  " $1, $2 " MB"}'; df -h /mnt | awk 'NR==2 {print "  /mnt free: " $4}'
+
+step "model: $(get model.alias) ($(get model.file))"
+MODEL_API_KEY=$(openssl rand -hex 24); export MODEL_API_KEY
+MODEL_ALIAS=$(get model.alias) LLAMA_ARGS=$(get model.args) \
+  bash ci/llama.sh "$(get model.repo)" "$(get model.file)" "$(get model.ctx)" "$(get model.mmproj)"
+
+step "tools: uv, Harbor, the competition kit"
+curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
+export PATH="$HOME/.local/bin:$PATH"
+uv tool install -q harbor==0.20.0 --with websockets
+git init -q /mnt/kit
+git -C /mnt/kit fetch -q --depth 1 https://github.com/google-research/ple "$(get kit)"
+git -C /mnt/kit checkout -q FETCH_HEAD
+
+step "task: $task"
+uvx -q --from huggingface_hub hf download google/physical-engineerings-last-exam --repo-type dataset \
+  --include "tasks/$task/*" --local-dir /mnt/ple > "$run/download.log" 2>&1
+[ -f "/mnt/ple/tasks/$task/task.toml" ] || { echo "the task did not download"; exit 1; }
+echo "  $(du -sh "/mnt/ple/tasks/$task" | cut -f1)"
+
+step "entry: this commit with the cell's settings"
+uv run -q --with pyyaml python ci/cell.py entry "$cell" submission.yaml
+printf 'MODEL_API_KEY=%s\n' "$MODEL_API_KEY" > /mnt/local.env
+
+step "run: up to $minutes minutes for the agent, then grading"
+(
+  while sleep 300; do
+    echo "[$(date -u +%H:%M:%S)]   $(free -m | awk 'NR==2 {print $7}') MB free," \
+      "$(grep -c 'chat/completions' /mnt/llama/server.log || true) model calls so far"
+  done
+) &
+beat=$!
+code=0
+(cd /mnt/kit && env -u HF_TOKEN -u GH_TOKEN -u GITHUB_TOKEN uv run -q python eval/run.py "$GITHUB_WORKSPACE" \
+  --env-file /mnt/local.env --model-base-url http://localhost:8080/v1 --tasks "$task" \
+  --tasks-dir /mnt/ple/tasks --out "$run/eval" --trials 1 --attempts 1) > "$run/eval.log" 2>&1 || code=$?
+kill "$beat" 2> /dev/null || true
+echo "$code" > "$run/exit-code"
+step "the evaluation ended with code $code"
+python3 ci/cell.py summary "$cell" "$run"
