@@ -1,8 +1,8 @@
 {
   "kit": "40357c967e22240509792623c54ffd4a61e044d3",
-  "llama": "HEAD",
+  "llama": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
   "slots": 16,
-  "minutes": 200,
+  "minutes": 180,
   "models": {
     "gemma": {
       "alias": "gemma-4-26b",
@@ -29,7 +29,7 @@
         "MAX_OUTPUT_TOKENS": "6000",
         "RESULT_CHARS": "8000",
         "SEES": "0",
-        "REASONING_EFFORT": "low"
+        "REASONING_EFFORT": "medium"
       }
     }
   },
@@ -57,7 +57,8 @@
       "configs": [
         "plain"
       ],
-      "minutes": 45
+      "minutes": 45,
+      "ref": ""
     },
     {
       "name": "smoke",
@@ -70,7 +71,76 @@
       "configs": [
         "redline"
       ],
-      "minutes": 75
+      "minutes": 75,
+      "ref": ""
+    },
+    {
+      "name": "a",
+      "tasks": [
+        "data-center-site-model",
+        "data-hall-mep-routing",
+        "data-hall-mep-routing-offset",
+        "frame-extension-method",
+        "mv-conveyance-study",
+        "data-hall-device-takeoff",
+        "division-26-specifications",
+        "heat-rejection-life-cycle-cost",
+        "cooling-water-flush-plan",
+        "wind-diaphragm-shear",
+        "seismic-diaphragm-shear",
+        "roof-deck-design"
+      ],
+      "models": [
+        "gemma"
+      ],
+      "configs": [
+        "plain",
+        "redline"
+      ]
+    },
+    {
+      "name": "a",
+      "tasks": [
+        "data-center-site-model",
+        "data-hall-mep-routing",
+        "data-hall-mep-routing-offset",
+        "frame-extension-method",
+        "mv-conveyance-study",
+        "data-hall-device-takeoff",
+        "division-26-specifications",
+        "heat-rejection-life-cycle-cost",
+        "cooling-water-flush-plan",
+        "wind-diaphragm-shear",
+        "seismic-diaphragm-shear",
+        "roof-deck-design"
+      ],
+      "models": [
+        "gptoss"
+      ],
+      "configs": [
+        "plain",
+        "redline"
+      ]
+    },
+    {
+      "name": "a",
+      "tasks": [
+        "eor-review-corrections",
+        "foundation-strategy",
+        "lv-cable-sizing",
+        "fire-test-validation-memo",
+        "landscape-sheet-revision"
+      ],
+      "models": [
+        "gemma",
+        "gptoss"
+      ],
+      "configs": [
+        "plain",
+        "redline"
+      ]
     }
-  ]
+  ],
+  "ref": "a3ee4a2894bf5aacf9d43b61f807f1a4d88b0ea6",
+  "attempts": 2
 }
