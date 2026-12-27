@@ -22,6 +22,7 @@ import os
 import posixpath
 import re
 import shlex
+import time
 from typing import Any
 
 import base
@@ -38,6 +39,8 @@ SURVEY, LOOK, REGISTER, REVIEW = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", 
 SEES = on("SEES")  # off for a model that takes no pictures: look then returns the page's text only
 MAX_MINUTES = float(os.environ.get("MAX_MINUTES", "0"))  # a shorter time limit of our own, for test runs; 0 is none
 RESULT_CHARS = int(os.environ.get("RESULT_CHARS", "0"))  # a tighter cap on one tool result, for small models; 0 is none
+# Extra fields for every model request, as JSON: test runs use it to switch a local model's thinking off.
+REQUEST_EXTRA = json.loads(os.environ.get("REQUEST_EXTRA") or "{}")
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
@@ -221,11 +224,38 @@ class Register:
 
 
 class Plain(base.Agent):
-  """The kit's reference loop, unchanged but for the cap on tool results that test runs on small models set."""
+  """The kit's reference loop, with nothing changed in how it works.
+
+  Two things are added around it, for both this loop and Redline: a line in the log for every model turn, and the
+  settings that test runs on small local models need (a tighter cap on tool results, extra request fields).
+  """
+
+  def __init__(self, session: taskbridge.Session):
+    super().__init__(session)
+    if REQUEST_EXTRA:
+      self.effort = {**self.effort, "extra_body": REQUEST_EXTRA}
+    self.turns, self.clock, self.label = 0, time.monotonic(), "turn"
+
+  async def report(self, reply: base.Reply) -> None:
+    await super().report(reply)
+    self.turns += 1
+    usage, now = reply.usage, time.monotonic()
+    said = " ".join(base.visible(reply.text).split())[:160]
+    await self.session.log(
+        f"{self.label} {self.turns}: {reply.finish}, {int(now - self.clock)} s,"
+        f" in {getattr(usage, 'prompt_tokens', None)}, out {getattr(usage, 'completion_tokens', None)},"
+        f" thought {len(reply.reasoning or '')} chars, said {len(reply.text or '')} chars,"
+        f" calls {[c.get('name') for c in reply.calls.values()]}" + (f" | {said}" if said else "")
+    )
+    self.clock = now
 
   async def run_tool(self, name: str, args: dict[str, Any]) -> str:
     result = await super().run_tool(name, args)
-    return base.clip(result, RESULT_CHARS) if RESULT_CHARS and len(result) > RESULT_CHARS else result
+    if RESULT_CHARS and len(result) > RESULT_CHARS:
+      result = base.clip(result, RESULT_CHARS) + (
+          f"\n[shown up to {RESULT_CHARS} characters: read the part you need with head, tail, sed -n or grep]"
+      )
+    return result
 
 
 class Desk(Plain):
@@ -371,6 +401,7 @@ class Reviewer(Desk):
 
   def __init__(self, session: taskbridge.Session):
     super().__init__(session)
+    self.label = "review turn"
     # reads only: no write_file, no edit_file, and of the task's own tools only those that look things up
     self.tools = [t for t in self.tools if t["function"]["name"] in ("bash", "read_file", "look")]
 
@@ -474,7 +505,7 @@ class Redline(Desk):
       answer = await self.insist(await self.work())
       if answer is None:
         return await self.close("Time is almost up.")
-      session.final_message = answer
+      session.final_message = answer or session.final_message
       marks, sheet = await self.mark_up(answer, last=turn == MAX_ROUNDS)
       await self.keep(marks, turn, answer)
       left = session.time_left()
