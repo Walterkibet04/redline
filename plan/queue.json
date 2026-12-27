@@ -10,11 +10,12 @@
       "file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
       "mmproj": "mmproj-F16.gguf",
       "ctx": 32768,
-      "args": "--cache-ram 0",
+      "args": "--cache-ram 0 --reasoning-budget 0",
       "env": {
-        "COMPACT_AT_TOKENS": "20000",
-        "MAX_OUTPUT_TOKENS": "6000",
-        "RESULT_CHARS": "8000"
+        "COMPACT_AT_TOKENS": "22000",
+        "MAX_OUTPUT_TOKENS": "2500",
+        "RESULT_CHARS": "6000",
+        "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}"
       }
     },
     "gptoss": {
@@ -25,11 +26,12 @@
       "ctx": 32768,
       "args": "--cache-ram 0",
       "env": {
-        "COMPACT_AT_TOKENS": "20000",
-        "MAX_OUTPUT_TOKENS": "6000",
-        "RESULT_CHARS": "8000",
+        "COMPACT_AT_TOKENS": "22000",
+        "MAX_OUTPUT_TOKENS": "2500",
+        "RESULT_CHARS": "6000",
         "SEES": "0",
-        "REASONING_EFFORT": "medium"
+        "REASONING_EFFORT": "low",
+        "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"reasoning_effort\": \"low\"}}"
       }
     }
   },
@@ -47,35 +49,7 @@
   },
   "batches": [
     {
-      "name": "smoke",
-      "tasks": [
-        "data-center-site-model"
-      ],
-      "models": [
-        "gptoss"
-      ],
-      "configs": [
-        "plain"
-      ],
-      "minutes": 45,
-      "ref": ""
-    },
-    {
-      "name": "smoke",
-      "tasks": [
-        "data-center-site-model"
-      ],
-      "models": [
-        "gemma"
-      ],
-      "configs": [
-        "redline"
-      ],
-      "minutes": 75,
-      "ref": ""
-    },
-    {
-      "name": "a",
+      "name": "b",
       "tasks": [
         "data-center-site-model",
         "data-hall-mep-routing",
@@ -99,7 +73,7 @@
       ]
     },
     {
-      "name": "a",
+      "name": "b",
       "tasks": [
         "data-center-site-model",
         "data-hall-mep-routing",
@@ -123,7 +97,7 @@
       ]
     },
     {
-      "name": "a",
+      "name": "b",
       "tasks": [
         "eor-review-corrections",
         "foundation-strategy",
@@ -141,6 +115,6 @@
       ]
     }
   ],
-  "ref": "a3ee4a2894bf5aacf9d43b61f807f1a4d88b0ea6",
+  "ref": "5691255ccccb1e1141198170f4be2bbb7e1daf12",
   "attempts": 2
 }
