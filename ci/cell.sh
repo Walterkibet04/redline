@@ -10,17 +10,23 @@ cell="$1"
 get() { python3 ci/cell.py get "$cell" "$1"; }
 step() { echo "[$(date -u +%H:%M:%S)] $*"; }
 run=/mnt/run
-sudo mkdir -p "$run" && sudo chown "$USER" "$run"
+sudo chown "$USER" /mnt && mkdir -p "$run" /mnt/kit /mnt/ple
 date -u +%s > "$run/started"
 task=$(get task); minutes=$(get minutes)
 
-step "room: more swap, a bigger disk for Docker"
+step "room: more swap, and Docker's files on the big disk"
 sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap -q /mnt/swap2 \
   && sudo swapon /mnt/swap2 || true
 sudo systemctl stop docker docker.socket
 sudo mkdir -p /mnt/docker /etc/docker
-echo '{"data-root": "/mnt/docker"}' | sudo tee /etc/docker/daemon.json > /dev/null
-sudo systemctl start docker
+[ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json > /dev/null
+sudo cp /etc/docker/daemon.json /etc/docker/daemon.json.before
+jq '. + {"data-root": "/mnt/docker"}' /etc/docker/daemon.json.before | sudo tee /etc/docker/daemon.json > /dev/null
+if ! sudo systemctl start docker; then
+  echo "  Docker did not start on the big disk; back to where it was"
+  sudo cp /etc/docker/daemon.json.before /etc/docker/daemon.json && sudo systemctl start docker
+fi
+docker info --format '  Docker {{.ServerVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, files in {{.DockerRootDir}}'
 free -m | awk 'NR>1 {print "  " $1, $2 " MB"}'; df -h /mnt | awk 'NR==2 {print "  /mnt free: " $4}'
 
 step "model: $(get model.alias) ($(get model.file))"
@@ -44,7 +50,7 @@ echo "  $(du -sh "/mnt/ple/tasks/$task" | cut -f1)"
 
 step "entry: this commit with the cell's settings"
 uv run -q --with pyyaml python ci/cell.py entry "$cell" submission.yaml
-printf 'MODEL_API_KEY=%s\n' "$MODEL_API_KEY" > /mnt/local.env
+printf 'MODEL_API_KEY=%s\n' "$MODEL_API_KEY" > /mnt/kit/local.env
 
 step "run: up to $minutes minutes for the agent, then grading"
 (
@@ -56,9 +62,10 @@ step "run: up to $minutes minutes for the agent, then grading"
 beat=$!
 code=0
 (cd /mnt/kit && env -u HF_TOKEN -u GH_TOKEN -u GITHUB_TOKEN uv run -q python eval/run.py "$GITHUB_WORKSPACE" \
-  --env-file /mnt/local.env --model-base-url http://localhost:8080/v1 --tasks "$task" \
+  --env-file /mnt/kit/local.env --model-base-url http://localhost:8080/v1 --tasks "$task" \
   --tasks-dir /mnt/ple/tasks --out "$run/eval" --trials 1 --attempts 1) > "$run/eval.log" 2>&1 || code=$?
 kill "$beat" 2> /dev/null || true
+pkill -f "sleep 300" 2> /dev/null || true
 echo "$code" > "$run/exit-code"
 step "the evaluation ended with code $code"
 python3 ci/cell.py summary "$cell" "$run"
