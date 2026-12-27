@@ -33,7 +33,7 @@ ENGINEER = [
     "Done.",
 ]
 REVIEWER = [
-    [("bash", {"command": "cat out/report.md; echo tampered > out/report.md"})],
+    [("bash", {"command": "cat out/report.md; echo tampered > out/report.md; echo junk > out/scratch.txt"})],
     None,  # filled in per review, below
 ]
 FINDINGS = [
