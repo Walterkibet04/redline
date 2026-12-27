@@ -1,0 +1,47 @@
+name: bench
+
+# Measures how fast the open-weight models run on a free test machine. Uses no task data.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/bench.yml", "ci/bench.py", "ci/llama.sh"]
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: gemma-4-26b-q3, repo: unsloth/gemma-4-26B-A4B-it-GGUF, file: gemma-4-26B-A4B-it-UD-Q3_K_M.gguf}
+          - {name: gemma-4-26b-iq4, repo: unsloth/gemma-4-26B-A4B-it-GGUF, file: gemma-4-26B-A4B-it-UD-IQ4_XS.gguf}
+          - {name: gpt-oss-20b, repo: ggml-org/gpt-oss-20b-GGUF, file: gpt-oss-20b-MXFP4.gguf}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODEL_API_KEY: bench-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)|Flags" | cut -c1-400
+          free -m
+          df -h / /mnt
+      - name: Start the model
+        run: bash ci/llama.sh ${{ matrix.repo }} ${{ matrix.file }} 32768
+      - name: Measure
+        run: python3 ci/bench.py ${{ matrix.name }}
+      - name: Server log
+        if: always()
+        run: tail -40 /mnt/llama/server.log || true
+      - name: Keep the numbers
+        if: always()
+        run: |
+          [ -f bench.json ] || echo '{"failed": true}' > bench.json
+          cp bench.json bench-${{ matrix.name }}.json
+          gh release view ci > /dev/null 2>&1 || gh release create ci --prerelease --title "Test output" \
+            --notes "Numbers and run logs from the test machines. Run logs are encrypted, because they hold task files that may not be shared."
+          gh release upload ci bench-${{ matrix.name }}.json --clobber
