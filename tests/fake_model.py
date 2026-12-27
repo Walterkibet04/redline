@@ -1,0 +1,106 @@
+# Copyright 2026 Walter Kibet
+# SPDX-License-Identifier: Apache-2.0
+"""A scripted model behind the OpenAI streaming API, for testing the harness without a model.
+
+Each script is a list of turns; a turn is text (an answer) or a list of (tool, arguments) calls. The turn played is
+picked by how many assistant turns the conversation already holds, so a script reads top to bottom.
+"""
+
+import http.server
+import json
+import sys
+import threading
+import time
+
+ENGINEER = [
+    [("register", {"entries": [
+        {"id": "F1", "kind": "format", "text": "out/report.md exists", "source": "brief", "check": "test -s out/report.md"},
+        {"id": "H1", "kind": "hard", "text": "total is 90 kVA or less", "source": "spec 2.1",
+         "check": "python3 -c \"import re,sys; t=float(re.search(r'Total: ([0-9.]+)', open('out/report.md').read()).group(1)); sys.exit(t > 90)\""},
+        {"id": "G1", "kind": "goal", "text": "as few circuits as possible", "source": "brief"},
+    ]})],
+    [("bash", {"command": "mkdir -p out && printf 'Total: 96 kVA\\n' > out/report.md && ls -l out"})],
+    [("look", {"path": "docs/S-101.pdf"})],
+    [("run_checks", {})],
+    "Delivered out/report.md. Total 96 kVA.",
+    # sent back: the hard check fails
+    [("bash", {"command": "printf 'Total: 88 kVA\\n' > out/report.md"})],
+    [("run_checks", {})],
+    "Delivered out/report.md. Total 88 kVA, under the 90 kVA limit of spec 2.1.",
+    # sent back again by the reviewer
+    [("bash", {"command": "printf 'Total: 88 kVA\\nBasis: spec 2.1, sheet S-101.\\n' > out/report.md"})],
+    "Delivered out/report.md. Total 88 kVA, under the 90 kVA limit of spec 2.1; basis added.",
+    "Done.",
+]
+REVIEWER = [
+    [("bash", {"command": "cat out/report.md; echo tampered > out/report.md"})],
+    None,  # filled in per review, below
+]
+FINDINGS = [
+    '[{"severity": "must", "where": "out/report.md", "problem": "No basis is given for the total.", "fix": "Name the spec clause and sheet."}]',
+    "The work can be issued.\n[]",
+]
+state = {"reviews": 0, "calls": 0}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+  protocol_version = "HTTP/1.1"
+
+  def log_message(self, *args):
+    pass
+
+  def do_POST(self):
+    body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+    messages = body["messages"]
+    state["calls"] += 1
+    system = messages[0]["content"] if isinstance(messages[0]["content"], str) else messages[0]["content"][0]["text"]
+    done = sum(m["role"] == "assistant" for m in messages)
+    has_image = any(isinstance(m.get("content"), list) and any(p.get("type") == "image_url" for p in m["content"])
+                    for m in messages)
+    if "checking engineer" in system:
+      if done == 0:
+        turn = REVIEWER[0]
+      else:
+        turn = FINDINGS[min(state["reviews"], len(FINDINGS) - 1)]
+        state["reviews"] += 1
+    else:
+      turn = ENGINEER[min(done, len(ENGINEER) - 1)]
+    if body.get("tool_choice") == "none" and not isinstance(turn, str):
+      turn = "Out of time: summary of the work so far."
+    print(f"  model call {state['calls']}: {'reviewer' if 'checking engineer' in system else 'engineer'} turn {done}"
+          f"{' [sees a picture]' if has_image else ''} -> {turn if isinstance(turn, str) else [c[0] for c in turn]}",
+          file=sys.stderr)
+    self.send_response(200)
+    self.send_header("Content-Type", "text/event-stream")
+    self.send_header("Transfer-Encoding", "chunked")
+    self.end_headers()
+
+    def send(obj):
+      data = ("data: " + (obj if isinstance(obj, str) else json.dumps(obj)) + "\n\n").encode()
+      self.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
+      self.wfile.flush()
+
+    def chunk(delta, finish=None):
+      return {"id": "x", "object": "chat.completion.chunk", "created": int(time.time()), "model": body["model"],
+              "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+    if isinstance(turn, str):
+      send(chunk({"role": "assistant", "content": turn}))
+      send(chunk({}, "stop"))
+    else:
+      for n, (name, args) in enumerate(turn):
+        send(chunk({"role": "assistant", "tool_calls": [
+            {"index": n, "id": f"call_{state['calls']}_{n}", "type": "function",
+             "function": {"name": name, "arguments": json.dumps(args)}}]}))
+      send(chunk({}, "tool_calls"))
+    send({"id": "x", "object": "chat.completion.chunk", "choices": [],
+          "usage": {"prompt_tokens": sum(len(json.dumps(m)) for m in messages) // 4, "completion_tokens": 50,
+                    "total_tokens": 0}})
+    send("[DONE]")
+    self.wfile.write(b"0\r\n\r\n")
+
+
+if __name__ == "__main__":
+  server = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  time.sleep(float(sys.argv[2]) if len(sys.argv) > 2 else 600)
