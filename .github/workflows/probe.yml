@@ -1,0 +1,35 @@
+name: probe
+
+# A ten-minute check of how a local model's thinking can be switched from a request. No task data.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ci/probe.py"]
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gemma-4-26b
+            repo: unsloth/gemma-4-26B-A4B-it-GGUF
+            file: gemma-4-26B-A4B-it-UD-Q3_K_M.gguf
+          - name: gpt-oss-20b
+            repo: ggml-org/gpt-oss-20b-GGUF
+            file: gpt-oss-20b-MXFP4.gguf
+    env:
+      LLAMA_REF: fd36a77cf9f29abaabf0ab43dbd0667110077e15
+      MODEL_ALIAS: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start the model
+        run: |
+          echo "MODEL_API_KEY=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          export MODEL_API_KEY=$(tail -1 "$GITHUB_ENV" | cut -d= -f2)
+          sudo chown "$USER" /mnt
+          LLAMA_ARGS="--cache-ram 0" bash ci/llama.sh ${{ matrix.repo }} ${{ matrix.file }} 8192
+      - name: Ask
+        run: python3 ci/probe.py
