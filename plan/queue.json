@@ -1,0 +1,76 @@
+{
+  "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "llama": "HEAD",
+  "slots": 16,
+  "minutes": 200,
+  "models": {
+    "gemma": {
+      "alias": "gemma-4-26b",
+      "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
+      "file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+      "mmproj": "mmproj-F16.gguf",
+      "ctx": 32768,
+      "args": "--cache-ram 0",
+      "env": {
+        "COMPACT_AT_TOKENS": "20000",
+        "MAX_OUTPUT_TOKENS": "6000",
+        "RESULT_CHARS": "8000"
+      }
+    },
+    "gptoss": {
+      "alias": "gpt-oss-20b",
+      "repo": "ggml-org/gpt-oss-20b-GGUF",
+      "file": "gpt-oss-20b-MXFP4.gguf",
+      "mmproj": "",
+      "ctx": 32768,
+      "args": "--cache-ram 0",
+      "env": {
+        "COMPACT_AT_TOKENS": "20000",
+        "MAX_OUTPUT_TOKENS": "6000",
+        "RESULT_CHARS": "8000",
+        "SEES": "0",
+        "REASONING_EFFORT": "low"
+      }
+    }
+  },
+  "configs": {
+    "plain": {
+      "SURVEY": "0",
+      "LOOK": "0",
+      "REGISTER": "0",
+      "REVIEW": "0"
+    },
+    "redline": {
+      "MAX_ROUNDS": "1",
+      "REVIEW_TURNS": "8"
+    }
+  },
+  "batches": [
+    {
+      "name": "smoke",
+      "tasks": [
+        "data-center-site-model"
+      ],
+      "models": [
+        "gptoss"
+      ],
+      "configs": [
+        "plain"
+      ],
+      "minutes": 45
+    },
+    {
+      "name": "smoke",
+      "tasks": [
+        "data-center-site-model"
+      ],
+      "models": [
+        "gemma"
+      ],
+      "configs": [
+        "redline"
+      ],
+      "minutes": 75
+    }
+  ]
+}
