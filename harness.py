@@ -261,6 +261,10 @@ class Desk(Plain):
       self.pictures.append(look.message(jpeg, about.split("\n")[0]))
     return base.clip(about, 8_000)
 
+  def speaks(self) -> bool:
+    """Whether what this agent says now should stand as the job's final message if the run is cut short."""
+    return False
+
   def show_pictures(self) -> None:
     self.messages += self.pictures
     self.pictures = []
@@ -322,6 +326,8 @@ class Desk(Plain):
       if reply.text or reply.calls:
         self.messages.append(reply.message())
       text = base.visible(head + reply.text)
+      if text and self.speaks():
+        self.session.final_message = text
       if not reply.calls:
         if base.visible(reply.text) and reply.finish == "length":
           nudges, head = 0, head + reply.text
@@ -349,6 +355,8 @@ class Desk(Plain):
         await self.compact()
 
 
+# Never listed, copied or restored: caches, and the data folders of the applications some jobs run.
+SKIP = "-not -path '*/__pycache__/*' -not -path '*/.apps_data/*' -not -path '*/.git/*'"
 READS = re.compile(r"(^|[_.-])(get|list|read|search|find|view|show|fetch|query|describe|count|open|export|download)", re.I)
 
 
@@ -423,6 +431,9 @@ class Redline(Desk):
     self.versions: list[tuple[tuple[int, int, int], int, str]] = []  # (marks), round, answer
     if REGISTER:
       self.tools += REGISTER_TOOLS
+
+  def speaks(self) -> bool:
+    return not self.versions  # once a round is closed, its covering note stands until the next one is
 
   # -- the job -----------------------------------------------------------------
 
@@ -517,8 +528,7 @@ class Redline(Desk):
     """Files created or changed since the job began."""
     where = " ".join(shlex.quote(r) for r in self.roots())
     result = await self.session.exec(
-        f"find {where} -type f -newer /tmp/.redline/start -not -path '*/__pycache__/*' -printf '%s %p\\n' 2>/dev/null"
-        " | sort -k2 | head -400",
+        f"find {where} -type f -newer /tmp/.redline/start {SKIP} -printf '%s %p\\n' 2>/dev/null | sort -k2 | head -400",
         60,
     )
     return [l for l in (result.get("output") or "").splitlines() if re.match(r"\d+ /", l)]
@@ -536,8 +546,11 @@ class Redline(Desk):
     """
     sheet, must = [], 0
     files = await self.files()
-    if not files:
-      return (99, 99, 99), "You have not delivered a single file yet. Write every file the brief asks for."
+    if not files and not self.versions and not self.mcp:
+      return (99, 99, 99), (
+          "No file has been written yet. If the brief asks for files, write every one of them now, at the paths it"
+          " names. If it asks for nothing but your answer, say so and give the answer again in full."
+      )
     if REGISTER:
       checked = await self.run_checks()
       hard, form = self.register.failing("hard"), self.register.failing("format")
@@ -574,15 +587,34 @@ class Redline(Desk):
   # -- versions ----------------------------------------------------------------
 
   async def stash(self, name: str) -> None:
+    """Keeps a copy of every file the job has written so far, with its checksum."""
     paths = [l.split(" ", 1)[1] for l in await self.files()]
-    listing = "\n".join(paths) + "\n"
-    await self.session.write_file(f"/tmp/.redline/{name}.list", listing)
+    await self.session.write_file(f"/tmp/.redline/{name}.list", "".join(p + "\n" for p in paths))
     await self.session.exec(
-        f"tar -cf /tmp/.redline/{name}.tar -T /tmp/.redline/{name}.list --ignore-failed-read 2>/dev/null", 300
+        f"cd / && tar -cf /tmp/.redline/{name}.tar -T /tmp/.redline/{name}.list --ignore-failed-read 2>/dev/null;"
+        f" xargs -r -d '\\n' -a /tmp/.redline/{name}.list sha256sum -- > /tmp/.redline/{name}.sums 2>/dev/null; true",
+        300,
     )
 
   async def unstash(self, name: str) -> None:
-    await self.session.exec(f"tar -xf /tmp/.redline/{name}.tar -C / 2>/dev/null", 300)
+    """Puts the job's files back as they were at `stash(name)`.
+
+    Only files that differ are written, and files that appeared since are removed, so a file nobody touched (an
+    application's own data, say) is never rewritten under a running program.
+    """
+    where = " ".join(shlex.quote(r) for r in self.roots())
+    result = await self.session.exec(
+        f"cd / && n=/tmp/.redline/{name} && [ -f $n.tar ] || exit 0;"
+        " sha256sum -c $n.sums 2>/dev/null | sed -n 's/: FAILED.*$//p' | sed 's|^/||' > $n.back;"
+        " [ -s $n.back ] && tar -xf $n.tar -C / -T $n.back 2>/dev/null;"
+        f" find {where} -type f -newer $n.tar {SKIP} 2>/dev/null | grep -vxFf $n.list > $n.new;"
+        " [ -s $n.new ] && xargs -r -d '\\n' -a $n.new rm -f --;"
+        " echo \"$(wc -l < $n.back) put back, $(wc -l < $n.new) removed\"",
+        300,
+    )
+    said = (result.get("output") or "").strip()
+    if said and not said.startswith("0 put back, 0 removed"):
+      await self.session.log(f"{name}: {said[-120:]}")
 
   async def keep(self, marks: tuple[int, int, int], turn: int, answer: str) -> None:
     await self.stash(f"round-{turn}")
@@ -642,7 +674,7 @@ async def solve(session: taskbridge.Session) -> str:
     return await Plain(session).run()  # the kit's own loop, for comparison
   try:
     return await Redline(session).run()
-  except (base.openai.OpenAIError, taskbridge.TaskError, KeyError, ValueError, TypeError, AttributeError) as exc:
+  except Exception as exc:  # pylint: disable=broad-exception-caught
     # Whatever went wrong in the extras, the job still has to be delivered: go on with the plain loop.
     await session.log(f"redline stopped ({type(exc).__name__}: {str(exc)[:300]}); going on with the plain loop")
     left = session.time_left()
