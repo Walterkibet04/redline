@@ -33,6 +33,20 @@
         "REASONING_EFFORT": "low",
         "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"reasoning_effort\": \"low\"}}"
       }
+    },
+    "gemmat": {
+      "alias": "gemma-4-26b",
+      "repo": "unsloth/gemma-4-26B-A4B-it-GGUF",
+      "file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+      "mmproj": "mmproj-F16.gguf",
+      "ctx": 32768,
+      "args": "--cache-ram 0",
+      "env": {
+        "COMPACT_AT_TOKENS": "22000",
+        "MAX_OUTPUT_TOKENS": "2500",
+        "RESULT_CHARS": "6000",
+        "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}"
+      }
     }
   },
   "configs": {
@@ -40,16 +54,39 @@
       "SURVEY": "0",
       "LOOK": "0",
       "REGISTER": "0",
-      "REVIEW": "0"
+      "REVIEW": "0",
+      "GUARD": "0"
+    },
+    "core": {
+      "SURVEY": "0",
+      "LOOK": "0",
+      "REGISTER": "0",
+      "REVIEW": "0",
+      "MAX_ROUNDS": "1"
+    },
+    "eyes": {
+      "REGISTER": "0",
+      "REVIEW": "0",
+      "MAX_ROUNDS": "1"
+    },
+    "register": {
+      "REVIEW": "0",
+      "MAX_ROUNDS": "1"
     },
     "redline": {
       "MAX_ROUNDS": "1",
       "REVIEW_TURNS": "8"
+    },
+    "think1": {
+      "MAX_ROUNDS": "1",
+      "REVIEW_TURNS": "8",
+      "EFFORT_PLAN": "open=high"
     }
   },
   "batches": [
     {
       "name": "b",
+      "ref": "5691255ccccb1e1141198170f4be2bbb7e1daf12",
       "tasks": [
         "data-center-site-model",
         "data-hall-mep-routing",
@@ -73,7 +110,56 @@
       ]
     },
     {
+      "name": "c",
+      "tasks": [
+        "data-center-site-model",
+        "data-hall-mep-routing",
+        "data-hall-mep-routing-offset",
+        "frame-extension-method",
+        "mv-conveyance-study",
+        "data-hall-device-takeoff",
+        "division-26-specifications",
+        "heat-rejection-life-cycle-cost",
+        "cooling-water-flush-plan",
+        "wind-diaphragm-shear",
+        "seismic-diaphragm-shear",
+        "roof-deck-design"
+      ],
+      "models": [
+        "gemma"
+      ],
+      "configs": [
+        "core",
+        "eyes",
+        "register"
+      ]
+    },
+    {
+      "name": "c",
+      "tasks": [
+        "data-center-site-model",
+        "data-hall-mep-routing",
+        "data-hall-mep-routing-offset",
+        "frame-extension-method",
+        "mv-conveyance-study",
+        "data-hall-device-takeoff",
+        "division-26-specifications",
+        "heat-rejection-life-cycle-cost",
+        "cooling-water-flush-plan",
+        "wind-diaphragm-shear",
+        "seismic-diaphragm-shear",
+        "roof-deck-design"
+      ],
+      "models": [
+        "gemmat"
+      ],
+      "configs": [
+        "think1"
+      ]
+    },
+    {
       "name": "b",
+      "ref": "5691255ccccb1e1141198170f4be2bbb7e1daf12",
       "tasks": [
         "data-center-site-model",
         "data-hall-mep-routing",
@@ -98,6 +184,7 @@
     },
     {
       "name": "b",
+      "ref": "5691255ccccb1e1141198170f4be2bbb7e1daf12",
       "tasks": [
         "eor-review-corrections",
         "foundation-strategy",
@@ -115,6 +202,6 @@
       ]
     }
   ],
-  "ref": "5691255ccccb1e1141198170f4be2bbb7e1daf12",
+  "ref": "a1e740792db2398cd436201afea421c028ff9b1c",
   "attempts": 2
 }
