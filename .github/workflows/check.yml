@@ -1,0 +1,23 @@
+name: check
+
+# The competition kit's own check of the entry: build, start, the smoke task, the MCP task and a cancelled task.
+# A scripted stand-in plays the model, so this tests the entry's plumbing and no model. No task data.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.py"
+      - "requirements.txt"
+      - "submission.yaml"
+      - "ci/check.sh"
+      - "tests/check_model.py"
+      - ".github/workflows/check.yml"
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: The kit's check, with a stand-in for the model
+        run: bash ci/check.sh
