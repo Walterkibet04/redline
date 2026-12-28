@@ -1,0 +1,41 @@
+{
+ "id": "g.data-hall-mep-routing-offset.gemma.plain.1",
+ "attempt": 1,
+ "task": "data-hall-mep-routing-offset",
+ "model": "gemma-4-26b",
+ "model_file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+ "model_kind": "local",
+ "config": "plain",
+ "env": {
+  "COMPACT_AT_TOKENS": "22000",
+  "MAX_OUTPUT_TOKENS": "2500",
+  "RESULT_CHARS": "6000",
+  "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "SURVEY": "0",
+  "LOOK": "0",
+  "REGISTER": "0",
+  "REVIEW": "0",
+  "GUARD": "0"
+ },
+ "agent_minutes": 180,
+ "exit_code": 0,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 10776,
+ "tokens": {
+  "input": 4604869,
+  "cache": 4564816,
+  "output": 17373
+ },
+ "judge_model": "gemma-4-26b",
+ "model_calls": 332,
+ "wall_minutes": 186.1,
+ "commit": "5a091798282b901b307e296f902f9230dbbbb118",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 9V74 80-Core Processor",
+ "date": "2026-12-28T23:32:53Z"
+}
