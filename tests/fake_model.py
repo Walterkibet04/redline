@@ -35,6 +35,16 @@ ENGINEER = [
 ]
 if os.environ.get("GIVE_UP"):  # a model that hands the job back on its first turn
   ENGINEER.insert(0, "I am sorry, but I cannot produce the report this task asks for.")
+if os.environ.get("LOOP"):  # a model that repeats one call before it gets on with the job
+  ENGINEER[0:0] = [[("bash", {"command": "ls docs"})]] * 5
+if os.environ.get("LONG"):  # a model that reads a lot before it gets on with the job
+  ENGINEER[0:0] = [[("bash", {"command": f"seq 1 700; echo part {n}"})] for n in range(int(os.environ["LONG"]))]
+if os.environ.get("DAWDLE"):  # a model that keeps rewording one read, and writes nothing for a long time
+  ENGINEER[0:0] = [
+      [("bash", {"command": f"sed -n '3,{20 + n}p' docs/spec.txt | head -n 4"})] for n in range(int(os.environ["DAWDLE"]))
+  ]
+if os.environ.get("STUB"):  # a model that says it is done while the deliverable is still the starting stub
+  ENGINEER[0:0] = [[("bash", {"command": "ls docs out"})], "The report is complete and saved to out/report.md."]
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
 RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
@@ -45,7 +55,7 @@ FINDINGS = [
     '[{"severity": "must", "where": "out/report.md", "problem": "No basis is given for the total.", "fix": "Name the spec clause and sheet."}]',
     "The work can be issued.\n[]",
 ]
-state = {"reviews": 0, "calls": 0}
+state = {"reviews": 0, "calls": 0, "played": 0}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -70,14 +80,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         state["reviews"] += 1
     elif os.environ.get("RUNAWAY") and not state.get("ran_away"):
       turn, state["ran_away"] = RUNAWAY, True
+    elif body.get("tool_choice") == "none":
+      turn = "Notes: the work so far, in short."  # a summary or a closing answer was asked for
     else:
-      turn = ENGINEER[min(done, len(ENGINEER) - 1)]
+      turn = ENGINEER[min(state["played"], len(ENGINEER) - 1)]
+      state["played"] += 1
     if isinstance(turn, dict):
       shown = "(thinking only, cut off)"
     else:
       shown = turn if isinstance(turn, str) else [c[0] for c in turn]
-    if body.get("tool_choice") == "none" and isinstance(turn, list):
-      turn = "Out of time: summary of the work so far."
     extra = "".join(f" [{k}={body[k]}]" for k in ("reasoning_effort", "chat_template_kwargs") if k in body)
     print(f"  model call {state['calls']}:{extra} {'reviewer' if 'checking engineer' in system else 'engineer'} turn {done}"
           f"{' [sees a picture]' if has_image else ''} -> {shown}",
