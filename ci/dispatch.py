@@ -14,6 +14,7 @@ import sys
 import time
 
 CLAIM_SECONDS = 6.5 * 3600  # a job lasts six hours at most
+SETUP_MINUTES = 45  # what a cell needs on top of its job's minutes: tools, the model, the grading, sending
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
@@ -53,10 +54,16 @@ def main():
       done[ref.split("refs/runs/done/", 1)[1]] = {}
   git("hash-object", "-t", "tree", "-w", "/dev/null")  # the empty tree, for the claims
   now, taken = time.time(), set()
+  # A claim holds a slot for as long as its cell can last. A machine that is lost never drops its claim, and should
+  # not keep the slot for the rest of the six hours.
+  minutes = {cell["id"]: cell["minutes"] for cell in cells(plan)}
+  longest = max(minutes.values(), default=360)
   for ref in git("for-each-ref", "--format=%(refname) %(committerdate:unix)", "refs/runs/claim").splitlines():
     name, stamp = ref.rsplit(" ", 1)
-    if now - int(stamp) < CLAIM_SECONDS:
-      taken.add(name.split("refs/runs/claim/", 1)[1])
+    cell_id = name.split("refs/runs/claim/", 1)[1]
+    lifetime = min(CLAIM_SECONDS, (minutes.get(cell_id, longest) + SETUP_MINUTES) * 60)
+    if now - int(stamp) < lifetime:
+      taken.add(cell_id)
   free = max(0, plan.get("slots", 16) - len(taken))
   picked, waiting, finished = [], 0, 0
   busy = {}  # cells running per model: a model behind a rate limit takes only a few at a time
