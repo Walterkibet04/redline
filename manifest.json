@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-28T23:32:30Z",
+  "harness": {
+    "name": "redline",
+    "model_api": "openai-compatible/gemma-4-26b",
+    "tree": "64a56729d4a1dd5e1b7620ce0e26ed465a2d343116bce55aebb1264c6291c1bf",
+    "files": {
+      ".github/workflows/bench.yml": "100644 7935f38c3911f8564eed234d7b2de312c0eca027",
+      ".github/workflows/dev.yml": "100644 54155b5f74e9a8c4b4ea8258f6e8de355ccb27cb",
+      ".github/workflows/key.yml": "100644 604c3c0c210c8476b55a691e66cea20cafb7d029",
+      ".github/workflows/probe.yml": "100644 2bb5d8988ee2047b02dd78026c31e744695fd9af",
+      "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "README.md": "100644 69231c4abc9d1f4068c67b86560da6b45546a725",
+      "base.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
+      "brief.py": "100644 2f0cc73d8a4d27c598a015199742cfafe911a0b9",
+      "ci/bench.py": "100644 aa189b98ae554888224d2f239493daee8b89e24a",
+      "ci/cell.py": "100644 032bbbdce4c7372285232a4a3dc4e56b331c3073",
+      "ci/cell.sh": "100644 21d76cb5ee21a72a23dc8a5d72b734ed6f69c71d",
+      "ci/dispatch.py": "100644 587f7228730f63cb7fe250a48f93493e66e068a0",
+      "ci/express.sh": "100644 a9f559782f99303c0532a2eafdb9ca2a492c7eb9",
+      "ci/express.yaml": "100644 96838ad91a70fc1107b4411e4219779b897b34a3",
+      "ci/llama.sh": "100644 373fdc0cc52480b812a65533340b3015922d691e",
+      "ci/probe.py": "100644 5d26b29c245c9094527d5839a93de1939576e489",
+      "ci/results.pub": "100644 b0ba57695e6d456a0b6852ba10927a360483dfdf",
+      "ci/send.sh": "100644 03a9ad805e771626131d9713cae33579499dd521",
+      "harness.py": "100644 c35782179867a980334a3e35af9d6829e20c8498",
+      "look.py": "100644 1df885c97ec3f95014d83c331cccedc13753fb35",
+      "plan/queue.json": "100644 ec842bd7009ad224c2757eec2d35e83226394912",
+      "requirements.txt": "100644 915a06a2615485400ecea19c8699e5e11c260d0f",
+      "serve.py": "100644 da7dea1830ff3d39fc9a17d9aaca0139e5844d59",
+      "submission.yaml": "100644 68f029819b64bd118db0def8513ab1d5971d2a21",
+      "survey.py": "100644 ee903381ff512af54615d7d5b1d83730c56f2a15",
+      "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
+      "tests/fake_evaluator.py": "100644 691128761b9d2dbed8999c34638c21c2b43efb87",
+      "tests/fake_model.py": "100644 7ef2a275a84a23623dc6d025bc1ddd993e368e90"
+    },
+    "commit": "5a091798282b901b307e296f902f9230dbbbb118",
+    "dirty": true
+  },
+  "tasks": {
+    "fire-test-validation-memo": {
+      "run": "eval",
+      "trial": "fire-test-validation-memo__Q6EXa3k",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "64a56729d4a1dd5e1b7620ce0e26ed465a2d343116bce55aebb1264c6291c1bf",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {},
+      "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
