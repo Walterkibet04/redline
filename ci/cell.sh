@@ -29,11 +29,6 @@ fi
 docker info --format '  Docker {{.ServerVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, files in {{.DockerRootDir}}'
 free -m | awk 'NR>1 {print "  " $1, $2 " MB"}'; df -h /mnt | awk 'NR==2 {print "  /mnt free: " $4}'
 
-step "model: $(get model.alias) ($(get model.file))"
-MODEL_API_KEY=$(openssl rand -hex 24); export MODEL_API_KEY
-MODEL_ALIAS=$(get model.alias) LLAMA_ARGS=$(get model.args) \
-  bash ci/llama.sh "$(get model.repo)" "$(get model.file)" "$(get model.ctx)" "$(get model.mmproj)"
-
 step "tools: uv, Harbor, the competition kit"
 curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
 export PATH="$HOME/.local/bin:$PATH"
@@ -41,6 +36,20 @@ uv tool install -q harbor==0.20.0 --with websockets
 git init -q /mnt/kit
 git -C /mnt/kit fetch -q --depth 1 https://github.com/google-research/ple "$(get kit)"
 git -C /mnt/kit checkout -q FETCH_HEAD
+
+MODEL_API_KEY=$(openssl rand -hex 24); export MODEL_API_KEY
+if [ "$(get model.kind)" = express ]; then
+  step "model: $(get model.alias), through Vertex AI in express mode"
+  bash ci/express.sh "$(get model.alias)"
+  model_log=/mnt/proxy/proxy.log; answered='POST /v1/chat/completions'
+else
+  step "model: $(get model.alias) ($(get model.file)), on this machine"
+  MODEL_ALIAS=$(get model.alias) LLAMA_ARGS=$(get model.args) \
+    bash ci/llama.sh "$(get model.repo)" "$(get model.file)" "$(get model.ctx)" "$(get model.mmproj)"
+  model_log=/mnt/llama/server.log; answered='prompt eval time'
+fi
+unset VERTEX_API_KEY
+cp /dev/null "$run/model.log"
 
 step "task: $task"
 uvx -q --from huggingface_hub hf download google/physical-engineerings-last-exam --repo-type dataset \
@@ -56,7 +65,7 @@ step "run: up to $minutes minutes for the agent, then grading"
 (
   while sleep 300; do
     echo "[$(date -u +%H:%M:%S)]   $(free -m | awk 'NR==2 {print $7}') MB free," \
-      "$(grep -c 'prompt eval time' /mnt/llama/server.log || true) model calls answered," \
+      "$(grep -c "$answered" "$model_log" || true) model calls answered," \
       "$(docker ps -q 2> /dev/null | wc -l) containers up"
   done
 ) &
@@ -67,6 +76,8 @@ code=0
   --tasks-dir /mnt/ple/tasks --out "$run/eval" --trials 1 --attempts 1) > "$run/eval.log" 2>&1 || code=$?
 kill "$beat" 2> /dev/null || true
 pkill -f "sleep 300" 2> /dev/null || true
+cp "$model_log" "$run/model.log"
+grep -c "$answered" "$model_log" > "$run/model-calls" || true
 echo "$code" > "$run/exit-code"
 step "the evaluation ended with code $code"
 python3 ci/cell.py summary "$cell" "$run"

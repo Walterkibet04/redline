@@ -59,6 +59,9 @@ def main():
       taken.add(name.split("refs/runs/claim/", 1)[1])
   free = max(0, plan.get("slots", 16) - len(taken))
   picked, waiting, finished = [], 0, 0
+  busy = {}  # cells running per model: a model behind a rate limit takes only a few at a time
+  for name in taken:
+    busy[name.split(".")[2]] = busy.get(name.split(".")[2], 0) + 1
   for cell in cells(plan):
     if cell["id"] in taken:
       continue
@@ -69,9 +72,11 @@ def main():
         finished += 1
         continue
     cell["attempt"] = 1 if before is None else before.get("attempt", 1) + 1
-    if len(picked) >= free:
+    key = cell["id"].split(".")[2]
+    if len(picked) >= free or busy.get(key, 0) >= cell["model"].get("limit", 99):
       waiting += 1
       continue
+    busy[key] = busy.get(key, 0) + 1
     commit = git("-c", "user.name=runs", "-c", "user.email=runs@users.noreply.github.com",
                  "commit-tree", EMPTY_TREE, "-m", cell["id"])
     pushed = subprocess.run(["git", "push", "-q", "origin", f"+{commit}:refs/runs/claim/{cell['id']}"], check=False)

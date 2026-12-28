@@ -56,17 +56,15 @@ def summary(cell, run):
   except (OSError, ValueError):
     results = {}
   started = int((run / "started").read_text()) if (run / "started").exists() else None
-  log = run / "llama.log"
-  if not log.exists() and pathlib.Path("/mnt/llama/server.log").exists():
-    log.write_bytes(pathlib.Path("/mnt/llama/server.log").read_bytes())
-  calls = log.read_text(errors="replace").count("prompt eval time") if log.exists() else None
+  calls = int((run / "model-calls").read_text().strip() or 0) if (run / "model-calls").exists() else None
   meta = next(pathlib.Path("/mnt/ple/.cache").rglob("task.toml.metadata"), None) if os.path.isdir("/mnt/ple") else None
   summed = {
       "id": cell["id"],
       "attempt": cell.get("attempt", 1),
       "task": cell["task"],
       "model": cell["model"]["alias"],
-      "model_file": cell["model"]["file"],
+      "model_file": cell["model"].get("file"),
+      "model_kind": cell["model"].get("kind", "local"),
       "config": cell.get("config"),
       "env": {**cell["model"].get("env", {}), **cell.get("env", {})},
       "agent_minutes": cell["minutes"],

@@ -1,0 +1,25 @@
+# A LiteLLM proxy in front of Vertex AI in express mode: one API key, no project. For practice runs only: the
+# competition's own runs call its models through its own gateway. Each model also answers under "<name>-judge".
+model_list:
+  - model_name: gemini-3.1-pro-preview
+    litellm_params: &pro31
+      model: gemini/gemini-3.1-pro-preview
+      api_base: https://aiplatform.googleapis.com/v1beta1/publishers/google
+      api_key: os.environ/VERTEX_API_KEY
+  - model_name: gemini-3.1-pro-preview-judge
+    litellm_params: *pro31
+  - model_name: gemini-3-flash-preview
+    litellm_params: &flash3
+      model: gemini/gemini-3-flash-preview
+      api_base: https://aiplatform.googleapis.com/v1beta1/publishers/google
+      api_key: os.environ/VERTEX_API_KEY
+  - model_name: gemini-3-flash-preview-judge
+    litellm_params: *flash3
+
+litellm_settings:
+  drop_params: true
+  num_retries: 6
+  request_timeout: 1800
+
+general_settings:
+  master_key: os.environ/MODEL_API_KEY
