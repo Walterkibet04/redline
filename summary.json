@@ -1,0 +1,41 @@
+{
+ "id": "g.data-hall-device-takeoff.gemma.plain.1",
+ "attempt": 1,
+ "task": "data-hall-device-takeoff",
+ "model": "gemma-4-26b",
+ "model_file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+ "model_kind": "local",
+ "config": "plain",
+ "env": {
+  "COMPACT_AT_TOKENS": "22000",
+  "MAX_OUTPUT_TOKENS": "2500",
+  "RESULT_CHARS": "6000",
+  "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "SURVEY": "0",
+  "LOOK": "0",
+  "REGISTER": "0",
+  "REVIEW": "0",
+  "GUARD": "0"
+ },
+ "agent_minutes": 180,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 10774,
+ "tokens": {
+  "input": 604929,
+  "cache": 503950,
+  "output": 9928
+ },
+ "judge_model": "gemma-4-26b",
+ "model_calls": 41,
+ "wall_minutes": 189.2,
+ "commit": "5a091798282b901b307e296f902f9230dbbbb118",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+ "date": "2026-12-28T23:40:44Z"
+}
