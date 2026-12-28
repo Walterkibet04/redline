@@ -1,0 +1,40 @@
+{
+ "id": "f.roof-deck-design.gptoss.redline.1",
+ "attempt": 1,
+ "task": "roof-deck-design",
+ "model": "gpt-oss-20b",
+ "model_file": "gpt-oss-20b-MXFP4.gguf",
+ "model_kind": "local",
+ "config": "redline",
+ "env": {
+  "COMPACT_AT_TOKENS": "22000",
+  "MAX_OUTPUT_TOKENS": "2500",
+  "RESULT_CHARS": "6000",
+  "SEES": "0",
+  "REASONING_EFFORT": "low",
+  "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"reasoning_effort\": \"low\"}}",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 180,
+ "exit_code": 0,
+ "score": 0.028571,
+ "reward": 0.028571,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 4196,
+ "tokens": {
+  "input": 236699,
+  "cache": 205626,
+  "output": 6272
+ },
+ "judge_model": "gpt-oss-20b",
+ "model_calls": 22,
+ "wall_minutes": 79.2,
+ "commit": "5a091798282b901b307e296f902f9230dbbbb118",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+ "date": "2026-12-28T17:19:48Z"
+}
