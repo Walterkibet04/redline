@@ -173,6 +173,50 @@
     "plain",
     "redline"
    ]
+  },
+  {
+   "name": "h",
+   "tasks": [
+    "fire-test-validation-memo",
+    "landscape-sheet-revision",
+    "eor-review-corrections",
+    "foundation-strategy",
+    "lv-cable-sizing"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "plain"
+   ],
+   "minutes": 120,
+   "publish": true
+  },
+  {
+   "name": "g",
+   "tasks": [
+    "data-center-site-model",
+    "data-hall-mep-routing",
+    "data-hall-mep-routing-offset",
+    "frame-extension-method",
+    "mv-conveyance-study",
+    "data-hall-device-takeoff",
+    "division-26-specifications",
+    "heat-rejection-life-cycle-cost",
+    "cooling-water-flush-plan",
+    "wind-diaphragm-shear",
+    "seismic-diaphragm-shear",
+    "roof-deck-design"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "plain"
+   ],
+   "publish": true
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
