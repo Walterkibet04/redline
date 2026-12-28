@@ -1,0 +1,21 @@
+name: key
+
+# A two-minute check that the express-mode key works and which models it reaches. No task data.
+on:
+  workflow_dispatch:
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ask each model one short question
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo chown "$USER" /mnt
+          export MODEL_API_KEY=$(openssl rand -hex 24)
+          bash ci/express.sh gemini-3.1-pro-preview gemini-3-flash-preview
