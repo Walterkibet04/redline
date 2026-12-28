@@ -45,6 +45,10 @@ if os.environ.get("DAWDLE"):  # a model that keeps rewording one read, and write
   ]
 if os.environ.get("STUB"):  # a model that says it is done while the deliverable is still the starting stub
   ENGINEER[0:0] = [[("bash", {"command": "ls docs out"})], "The report is complete and saved to out/report.md."]
+if os.environ.get("CUTOFF"):  # a model that types a long file into one call and is cut off, again and again
+  ENGINEER[0:0] = [
+      {"cut": ("bash", '{"command": "cat > big.py << \'EOF\'\\nrow_1 = 1\\nrow_2 = 2\\nrow_3')}
+  ] * int(os.environ["CUTOFF"])
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
 RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
@@ -86,7 +90,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
       turn = ENGINEER[min(state["played"], len(ENGINEER) - 1)]
       state["played"] += 1
     if isinstance(turn, dict):
-      shown = "(thinking only, cut off)"
+      shown = "(a tool call, cut off)" if "cut" in turn else "(thinking only, cut off)"
     else:
       shown = turn if isinstance(turn, str) else [c[0] for c in turn]
     extra = "".join(f" [{k}={body[k]}]" for k in ("reasoning_effort", "chat_template_kwargs") if k in body)
@@ -107,7 +111,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
       return {"id": "x", "object": "chat.completion.chunk", "created": int(time.time()), "model": body["model"],
               "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
 
-    if isinstance(turn, dict):
+    if isinstance(turn, dict) and "cut" in turn:
+      name, half = turn["cut"]
+      send(chunk({"role": "assistant", "tool_calls": [
+          {"index": 0, "id": f"call_{state['calls']}_0", "type": "function", "function": {"name": name, "arguments": half}}]}))
+      send(chunk({}, "length"))
+    elif isinstance(turn, dict):
       send(chunk({"role": "assistant", "reasoning_content": turn["think"]}))
       send(chunk({}, turn["finish"]))
     elif isinstance(turn, str):
