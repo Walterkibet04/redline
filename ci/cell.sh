@@ -29,6 +29,12 @@ fi
 docker info --format '  Docker {{.ServerVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, files in {{.DockerRootDir}}'
 free -m | awk 'NR>1 {print "  " $1, $2 " MB"}'; df -h /mnt | awk 'NR==2 {print "  /mnt free: " $4}'
 
+# When memory runs short, the job should be the one to fail, not the machine's own agent: a lost machine sends
+# nothing back and keeps its slot until the claim runs out.
+for pid in $(pgrep -f 'Runner\.(Listener|Worker)' || true); do
+  echo -900 | sudo tee "/proc/$pid/oom_score_adj" > /dev/null 2>&1 || true
+done
+
 step "tools: uv, Harbor, the competition kit"
 curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
 export PATH="$HOME/.local/bin:$PATH"
