@@ -193,6 +193,21 @@
    "publish": true
   },
   {
+   "name": "i",
+   "tasks": [
+    "engineers-estimate-check",
+    "shoring-design-verification"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 120,
+   "publish": true
+  },
+  {
    "name": "g",
    "tasks": [
     "data-center-site-model",
@@ -219,5 +234,5 @@
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
- "attempts": 2
+ "attempts": 1
 }
