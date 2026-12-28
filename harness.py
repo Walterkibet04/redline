@@ -17,6 +17,7 @@ switched off, so every one of them can be measured on its own:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import posixpath
@@ -26,6 +27,7 @@ import time
 from typing import Any
 
 import base
+import brief
 import look
 import survey
 import taskbridge
@@ -36,9 +38,14 @@ def on(name: str) -> bool:
 
 
 SURVEY, LOOK, REGISTER, REVIEW = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", "REVIEW"))
-# The two smaller rules: no answer is accepted while nothing has been delivered, and a turn that is all thinking
-# brings the effort down.
+# The smaller rules: no answer is accepted while nothing has been delivered, a turn that is all thinking brings the
+# effort down, and a call repeated with the same result is pointed out.
 GUARD = on("GUARD")
+# Trim a full conversation in one step down to LOW_WATER of its limit, not a little on every turn: what comes before
+# the trimmed part then stays word for word the same for many turns, so the endpoint's prompt cache keeps serving it.
+STEADY = on("STEADY")
+LOW_WATER = float(os.environ.get("LOW_WATER", "0.7"))
+STEADY_KEEP = 4  # tool results at the end of the conversation that a trim never touches
 SEES = on("SEES")  # off for a model that takes no pictures: look then returns the page's text only
 MAX_MINUTES = float(os.environ.get("MAX_MINUTES", "0"))  # a shorter time limit of our own, for test runs; 0 is none
 RESULT_CHARS = int(os.environ.get("RESULT_CHARS", "0"))  # a tighter cap on one tool result, for small models; 0 is none
@@ -52,6 +59,12 @@ EFFORT_PLAN = dict(part.split("=", 1) for part in os.environ.get("EFFORT_PLAN", 
 LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
+# When the first complete deliverable is due: after this many model turns or this share of the time, whichever comes
+# first, and again at the second pair. "0" switches the reminders off.
+ISSUE_BY = [
+    (int(a), float(b))
+    for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "60,0.35;120,0.6").split(";") if "," in part)
+]
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
 REVIEW_SHARE = 0.25  # of the time left, at most, for one review
 MIN_ROUND_SEC = 420  # no new round starts with less time than this before the wrap-up
@@ -131,6 +144,24 @@ EMPTY = """Nothing has been delivered yet: no file has been created or changed, 
 An imperfect deliverable scores more than none, and you have {minutes} minutes left. Read the project documents, write a \
 first complete version of every file the brief asks for, at the exact path it names, then improve it. Answer again \
 only when the files exist. (If the brief asks for no file at all, give your full answer again.)"""
+
+EMPTY_NAMED = """The job is not issued: {path} {state}, so as it stands it scores zero. An imperfect deliverable \
+scores more than none, and you have {minutes} minutes left. Write a first complete version of it now, at exactly \
+that path and in the format the brief asks for, then improve it. Answer again only when it is there."""
+
+ISSUE_NOW = """
+[{clock}, and {path} {state}. Issue a first complete version of it now from what you \
+already know: every file, sheet and field the brief asks for, valid in format, with your best current numbers. Then \
+go on improving it in place. A job that ends before its deliverable exists scores zero, whatever the working behind \
+it is worth.]"""
+
+ISSUE_LATE = """
+[{left} minutes left, and {path} {state}. Stop the analysis here. Next steps, in this order: write it complete and \
+valid, open it again as the checker will, and only then go back to refining.]"""
+
+STATES = {"missing": "does not exist yet", "stale": "still holds what it held when the job began"}
+FOLDER_STATES = {"missing": "has no file in it yet", "stale": "holds only what was there when the job began"}
+GOAL_SUMS = "/tmp/.redline/goal.sums"  # in the task container: what the deliverable held at the start
 
 SENT_BACK = """Your work came back with marks. Fix each one in the delivered files, or, if a mark is wrong, say why in \
 your final answer. Change nothing that is already right. Never drop or loosen a check to make it pass: fix the work. \
@@ -279,6 +310,8 @@ class Desk(Plain):
     self.pictures: list[dict[str, Any]] = []  # waiting to be shown after the tool results
     self.sees = LOOK and SEES
     self.marked, self.ceiling, self.usual = False, None, dict(self.effort)
+    self.recent: list[str] = []  # the last few calls and what they returned, to notice a loop
+    self.returns: list[str] = []  # what the last few calls returned, whatever was asked
     self.spent = 0.0
     if LOOK:
       self.tools.append(LOOK_TOOL)
@@ -294,6 +327,33 @@ class Desk(Plain):
     await super().report(reply)
 
   async def run_tool(self, name: str, args: dict[str, Any]) -> str:
+    result = await self.use(name, args)
+    if GUARD:
+      key = hashlib.sha1(json.dumps([name, args, result[:4000]], sort_keys=True, default=str).encode()).hexdigest()
+      self.recent = (self.recent + [key])[-8:]
+      same = self.recent.count(key)
+      if same >= 3:
+        if same == 3:
+          await self.session.log(f"the same {name} call with the same result a third time: pointed out")
+        result += (
+            f"\n[This exact call has now returned this exact result {same} times in your last {len(self.recent)}"
+            " calls. Repeating it changes nothing. Decide what the result tells you and take a different step.]"
+        )
+      elif len(result) > 40:  # a reworded call that comes back with the same answer is the same step
+        back = hashlib.sha1((name + result[:4000]).encode()).hexdigest()
+        self.returns = (self.returns + [back])[-10:]
+        if self.returns.count(back) >= 4:
+          if self.returns.count(back) == 4:
+            await self.session.log(f"four {name} calls in the last ten came back the same: pointed out")
+          result += (
+              f"\n[{self.returns.count(back)} of your last {len(self.returns)} calls returned exactly this, though"
+              " you worded them differently. There is nothing more behind it: use what it says, or read the source"
+              " another way (the whole file once, a different tool, a picture of the page).]"
+          )
+    return result
+
+  async def use(self, name: str, args: dict[str, Any]) -> str:
+    """Runs one tool: `look` here, the rest as the kit's loop does."""
     if name != "look":
       return await super().run_tool(name, args)
     await self.session.log(f"look {json.dumps(args)[:200]}")
@@ -356,6 +416,10 @@ class Desk(Plain):
     self.think(self.ceiling)
     await self.session.log(f"a whole turn went on thinking: effort {now} -> {self.ceiling}")
 
+  async def tick(self) -> str:
+    """Called after every round of tool results; what it returns is added under them."""
+    return ""
+
   def show_pictures(self) -> None:
     self.messages += self.pictures
     self.pictures = []
@@ -385,7 +449,29 @@ class Desk(Plain):
       self.prompt_tokens = self.estimate_prompt_tokens()
       if self.prompt_tokens <= self.compact_at():
         return True
-    return await super().compact(force)
+    if force or not STEADY:
+      return await super().compact(force)
+    # The kit's loop trims one old result on every turn once the limit is reached, and each trim changes the
+    # conversation eight results back, so the endpoint reads everything after it afresh, every turn. Here the old
+    # results go in one step, down to a low-water mark, and nothing more is touched until the limit comes round
+    # again.
+    target, unread = int(self.compact_at() * LOW_WATER), {id(m) for m in self.unread()}
+    results = [m for m in self.messages if m["role"] == "tool"]
+    size, cuts = self.estimate_prompt_tokens(), 0
+    for m in results[:-STEADY_KEEP]:  # oldest first; the newest few are never touched
+      if size <= target:
+        break
+      if len(m["content"]) > 600 and id(m) not in unread:
+        size -= (len(m["content"]) - 400) // 4
+        m["content"] = m["content"][:400] + "\n[... removed to save context; run the tool again if needed ...]"
+        cuts += 1
+    if cuts:
+      await self.session.log(f"context: cut {cuts} old tool results in one step, to about {size} tokens")
+      self.prompt_tokens = self.estimate_prompt_tokens()
+      # A step that frees little would have to be repeated within a few turns: then the notes are the better step.
+      if self.prompt_tokens <= self.compact_at() * (1 + LOW_WATER) / 2:
+        return True
+    return await super().compact(force)  # nothing left to trim: the kit's notes
 
   async def work(self, turns: int | None = None, until: float = 0) -> str | None:
     """Goes on with the conversation until the model answers without a tool call.
@@ -452,6 +538,7 @@ class Desk(Plain):
       left = self.session.time_left()
       if left is not None:
         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
+      self.messages[-1]["content"] += await self.tick()
       self.show_pictures()
       if self.prompt_tokens > self.compact_at():
         await self.compact()
@@ -535,6 +622,9 @@ class Redline(Desk):
     super().__init__(session)
     self.register = Register()
     self.versions: list[tuple[tuple[int, int, int], int, str]] = []  # (marks), round, answer
+    self.goal: list[dict[str, str]] = []  # the files the brief names as deliverables, best evidence first
+    self.budget: float | None = None  # seconds the job had at its start
+    self.reminded, self.issued = 0, False
     if REGISTER:
       self.tools += REGISTER_TOOLS
 
@@ -549,11 +639,20 @@ class Redline(Desk):
     mcp = await self.connect_mcp()
     left = session.time_left()
     self.finish_margin = base.FINISH_MARGIN_SEC if left is None else min(base.FINISH_MARGIN_SEC, max(left, 0) / 4)
-    brief = session.instruction
+    self.budget = left
+    if GUARD:
+      self.goal = brief.targets(session.instruction, session.workdir)
+      if self.goal:
+        await session.log(f"the brief asks for {self.goal[0]['path']} ({self.goal[0]['why']})")
+        try:  # what is there before any work: often nothing, sometimes a stub to replace
+          await session.exec(brief.mark_command(self.goal[0], self.roots(), GOAL_SUMS), 120)
+        except taskbridge.TaskError:
+          self.goal = []
+    text = session.instruction
     if SURVEY:
       found = await survey.survey(session, self.roots())
       if found:
-        brief += (
+        text += (
             "\n\n---\nThe project folder, surveyed for you (size, contents and any revision or status marks in"
             f" brackets):\n{found}"
         )
@@ -568,7 +667,7 @@ class Redline(Desk):
                 register=REGISTER_TEXT if REGISTER else "\n3. Note every requirement before you design.",
             ),
         },
-        {"role": "user", "content": brief},
+        {"role": "user", "content": text},
     ]
     for turn in range(MAX_ROUNDS + 1):
       answer = await self.insist(await self.work())
@@ -587,16 +686,73 @@ class Redline(Desk):
   async def insist(self, answer: str | None) -> str | None:
     """Sends the engineer back to work while there is an answer but nothing delivered."""
     for _ in range(EMPTY_HANDED if GUARD else 0):
-      if answer is None or self.versions or self.mcp or await self.files():
+      if answer is None or self.versions:
         break
-      left = self.session.time_left()
-      await self.session.log("an answer, but no file: sent back to work")
-      self.messages.append(
-          {"role": "user", "content": EMPTY.format(minutes="plenty of" if left is None else int(left // 60))}
-      )
+      state, path = await self.standing()
+      if state == "ok":
+        break
+      minutes = "plenty of" if (left := self.session.time_left()) is None else int(left // 60)
+      if path:
+        await self.session.log(f"an answer, but {path} {self.words(state)}: sent back to work")
+        note = EMPTY_NAMED.format(path=path, state=self.words(state), minutes=minutes)
+      else:
+        await self.session.log("an answer, but no file: sent back to work")
+        note = EMPTY.format(minutes=minutes)
+      self.messages.append({"role": "user", "content": note})
       self.marked = True
       answer = await self.work()
     return answer
+
+  def words(self, state: str) -> str:
+    """How a state of the deliverable reads in a sentence after its path."""
+    folder = bool(self.goal) and self.goal[0]["how"] == "folder"
+    return (FOLDER_STATES if folder else STATES)[state]
+
+  async def standing(self) -> tuple[str, str]:
+    """Where the deliverable stands: ("ok" | "missing" | "stale", its path).
+
+    With a file the brief names, that file is what counts: it has to exist and to differ from what was there when
+    the job began (a starting stub nobody replaced is "stale"). When the brief names none, any file written since
+    the start counts, as before; and a job that works through applications may deliver into them, so there a
+    missing file proves nothing unless the brief gave its full path.
+    """
+    goal = self.goal[0] if self.goal else None
+    if goal and not (self.mcp and goal["how"] == "name"):
+      try:
+        result = await self.session.exec(brief.check_command(goal, self.roots(), GOAL_SUMS), 120)
+      except taskbridge.TaskError:
+        return "ok", ""  # the check itself failed: never hold a job back on that
+      said = (result.get("output") or "").split()
+      if said and said[0] in STATES:
+        return said[0], goal["path"]
+      return "ok", goal["path"]
+    if self.mcp or await self.files():
+      return "ok", ""
+    return "missing", ""
+
+  async def tick(self) -> str:
+    """Reminds the engineer, twice at most, that nothing has been issued yet."""
+    if self.issued or self.versions or self.reminded >= len(ISSUE_BY) or not self.goal:
+      return ""
+    turns, share = ISSUE_BY[self.reminded]
+    left = self.session.time_left()
+    used = 0.0 if left is None or not self.budget else 1 - left / self.budget
+    if self.turns < turns and used < share:
+      return ""
+    state, path = await self.standing()
+    if state == "ok" or not path:
+      self.issued = True
+      return ""
+    self.reminded += 1
+    await self.session.log(
+        f"turn {self.turns}, {used:.0%} of the time used, and {path} {self.words(state)}: reminder {self.reminded}"
+    )
+    if self.reminded == 1 or left is None:
+      clock = f"{self.turns} turns in"
+      if self.budget and left is not None:
+        clock = f"{int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
+      return ISSUE_NOW.format(clock=clock, path=path, state=self.words(state))
+    return ISSUE_LATE.format(left=int(left // 60), path=path, state=self.words(state))
 
   def roots(self) -> list[str]:
     """The folders worth surveying: the working directory and any the brief names."""
@@ -620,7 +776,7 @@ class Redline(Desk):
       return result
     if name == "run_checks" and REGISTER:
       return await self.run_checks()
-    return await super().run_tool(name, args)
+    return await super().run_tool(name, args)  # with the note on repeated calls
 
   async def run_checks(self) -> str:
     """Runs every check command and returns what holds and what does not."""
@@ -667,7 +823,13 @@ class Redline(Desk):
     """
     sheet, must = [], 0
     files = await self.files()
-    if not files and not self.versions and not self.mcp:
+    state, path = ("ok", "") if self.versions else await self.standing()
+    if state != "ok" and path:
+      return (99, 99, 99), (
+          f"{path} {self.words(state)}. Write it now, complete and in the format the brief asks for; nothing else counts"
+          " until it is there."
+      )
+    if state != "ok":
       return (99, 99, 99), (
           "No file has been written yet. If the brief asks for files, write every one of them now, at the paths it"
           " names. If it asks for nothing but your answer, say so and give the answer again in full."

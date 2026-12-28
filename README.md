@@ -15,11 +15,26 @@ with it. An engineering office has routines against exactly that. Redline gives 
 | **Register** | Requirements are kept in a register | Each requirement goes in with its source and a command that checks it against the delivered files; the checks run before anything is issued |
 | **Review** | A second engineer checks before issue | A second agent gets the brief, the register and the files, but not the first one's reasoning; its marks go back to the first |
 
-Two smaller rules come from watching runs fail. An answer is not accepted while nothing has been delivered. And the
-version that is issued is the one with the fewest failing hard checks, not simply the last one.
+A fifth set of rules comes from watching runs fail, and is about issuing the work at all:
 
-Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, set to `0` to turn it off), so each can be
-measured on its own. With all four off, the harness is the kit's reference loop, unchanged.
+- **The deliverable is tracked by name.** The brief is read for the file it asks for ("write your deliverable to
+  ...", "Save it as ..."), so the harness can tell an issued job from one that is still scripts and notes, and a
+  real deliverable from the starting stub nobody replaced. An answer is not accepted while that file is missing or
+  unchanged.
+- **Issue early.** When a third of the time or 60 model turns have gone and the deliverable does not exist, the
+  agent is told so under its next tool result, and once more later. A job that ends before its deliverable exists
+  scores zero, whatever the working behind it is worth.
+- **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
+  Every round is kept and can be put back.
+- **No loops.** A call repeated with the same result, or reworded calls that keep returning the same thing, are
+  pointed out. A turn that spends its whole output allowance thinking brings the thinking effort down.
+- **Trim once, not every turn.** When the conversation nears the model's limit, old tool results are cut in one
+  step down to a low-water mark, so the prompt cache survives the turns in between.
+
+Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `GUARD` for the rules above, `STEADY` for the
+trimming; set to `0` to turn it off), so each can be measured on its own. With the first five off, the harness is
+the kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never), `MAX_ROUNDS`
+how often work can be sent back, and `EFFORT_PLAN` the thinking effort by phase of the job.
 
 ## Files
 
@@ -27,6 +42,7 @@ measured on its own. With all four off, the harness is the kit's reference loop,
 submission.yaml   how the evaluator installs and starts the harness, and the model it calls
 serve.py          entry point: a WebSocket server speaking the competition's protocol
 harness.py        Redline itself: the register, the review, the rounds
+brief.py          reads a brief for the files it asks to be delivered
 survey.py         the document list, built inside the task container with the standard library only
 look.py           rendering PDF pages and images for the model
 base.py           the kit's reference agent loop (Google, Apache 2.0), unchanged
