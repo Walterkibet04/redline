@@ -27,7 +27,9 @@ A fifth set of rules comes from watching runs fail, and is about issuing the wor
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
   Every round is kept and can be put back.
 - **No loops.** A call repeated with the same result, or reworded calls that keep returning the same thing, are
-  pointed out. A turn that spends its whole output allowance thinking brings the thinking effort down.
+  pointed out. A turn that spends its whole output allowance thinking brings the thinking effort down. A tool call
+  cut off at the output limit is told to send the file in parts, more firmly the second time; the size of one
+  reply is stated up front.
 - **Trim once, not every turn.** When the conversation nears the model's limit, old tool results are cut in one
   step down to a low-water mark, so the prompt cache survives the turns in between.
 

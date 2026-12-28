@@ -105,7 +105,9 @@ that format. In a report, give the answer first, then the basis: each figure wit
 the alternatives, throws out every one that breaks a hard limit, and keeps the best.
 7. Before you finish, open every deliverable again as the checker will.
 
-You have about {minutes} minutes; the time left is shown after the results of your tools.
+You have about {minutes} minutes; the time left is shown after the results of your tools. One reply carries about \
+{limit} tokens (some {lines} lines of code): a longer tool call is cut off and lost, so write a long file in parts, or \
+with a short program that generates it.
 
 When the work is done, answer without calling a tool. Give the path of each file, the key results with units, what you \
 assumed, and anything in the documents that the client must resolve. That answer is judged together with the files."""
@@ -312,6 +314,7 @@ class Desk(Plain):
     self.marked, self.ceiling, self.usual = False, None, dict(self.effort)
     self.recent: list[str] = []  # the last few calls and what they returned, to notice a loop
     self.returns: list[str] = []  # what the last few calls returned, whatever was asked
+    self.cut_run = 0  # tool calls in a row that were cut off at the output limit
     self.spent = 0.0
     if LOOK:
       self.tools.append(LOOK_TOOL)
@@ -419,6 +422,24 @@ class Desk(Plain):
   async def tick(self) -> str:
     """Called after every round of tool results; what it returns is added under them."""
     return ""
+
+  def part_lines(self) -> int:
+    """About how many lines of code fit in one reply with room to spare."""
+    return max(20, self.output_ceiling // 40)
+
+  def cut_note(self) -> str:
+    """What to say under a tool call that was cut off at the output limit; firmer when it happens again."""
+    lines = self.part_lines()
+    if self.cut_run <= 1:
+      return (
+          f" The call was cut off at the output limit of about {self.output_ceiling} tokens, so nothing ran. Send long"
+          f" content in parts of at most {lines} lines: the first part with > and the rest with >>."
+      )
+    return (
+        f" Cut off again: {self.cut_run} calls in a row have done nothing. Do not send it whole another time. Either"
+        f" write it in parts of at most {lines} lines (> for the first, >> to append the rest), or write a short"
+        " program that builds the content with loops instead of typing it out."
+    )
 
   def show_pictures(self) -> None:
     self.messages += self.pictures
@@ -530,10 +551,14 @@ class Desk(Plain):
         self.messages.append({"role": "user", "content": "Go on with the job. When it is done, give your answer."})
         continue
       nudges, head = 0, ""
+      cut = reply.finish == "length" and any(isinstance(args, str) for args in arguments)
+      self.cut_run = self.cut_run + 1 if cut else 0
+      if self.cut_run == 2:
+        await self.session.log("a second tool call in a row cut off at the output limit: told to write in parts")
       for call, args in zip(reply.calls.values(), arguments):
         result = await self.run_tool(call["name"], args) if isinstance(args, dict) else args
         if reply.finish == "length" and isinstance(args, str):
-          result += " Your reply hit the output limit; write large files in parts."
+          result += self.cut_note()
         self.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
       left = self.session.time_left()
       if left is not None:
@@ -663,6 +688,8 @@ class Redline(Desk):
                 workdir=session.workdir,
                 mcp=mcp,
                 minutes=int(left / 60) if left else "unlimited",
+                limit=self.output_ceiling,
+                lines=self.part_lines(),
                 look=LOOK_TEXT if LOOK else "",
                 register=REGISTER_TEXT if REGISTER else "\n3. Note every requirement before you design.",
             ),
