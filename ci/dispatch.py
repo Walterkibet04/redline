@@ -15,6 +15,7 @@ import time
 
 CLAIM_SECONDS = 6.5 * 3600  # a job lasts six hours at most
 SETUP_MINUTES = 45  # what a cell needs on top of its job's minutes: tools, the model, the grading, sending
+MAX_LOST = 2  # machines a cell may lose in a row without ever reporting back, before the plan stops starting it
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
@@ -58,14 +59,19 @@ def main():
   # not keep the slot for the rest of the six hours.
   minutes = {cell["id"]: cell["minutes"] for cell in cells(plan)}
   longest = max(minutes.values(), default=360)
-  for ref in git("for-each-ref", "--format=%(refname) %(committerdate:unix)", "refs/runs/claim").splitlines():
-    name, stamp = ref.rsplit(" ", 1)
+  lost = {}  # cells whose claim outlived its job: the machine went away, and nothing came back
+  for ref in git("for-each-ref", "--format=%(refname) %(committerdate:unix) %(contents:subject)",
+                 "refs/runs/claim").splitlines():
+    name, stamp, subject = (ref.split(" ", 2) + [""])[:3]
     cell_id = name.split("refs/runs/claim/", 1)[1]
     lifetime = min(CLAIM_SECONDS, (minutes.get(cell_id, longest) + SETUP_MINUTES) * 60)
     if now - int(stamp) < lifetime:
       taken.add(cell_id)
+    else:
+      tries = subject.rsplit(" try ", 1)[-1] if " try " in subject else "1"
+      lost[cell_id] = int(tries) if tries.isdigit() else 1
   free = max(0, plan.get("slots", 16) - len(taken))
-  picked, waiting, finished = [], 0, 0
+  picked, waiting, finished, given_up = [], 0, 0, []
   busy = {}  # cells running per model: a model behind a rate limit takes only a few at a time
   for name in taken:
     busy[name.split(".")[2]] = busy.get(name.split(".")[2], 0) + 1
@@ -78,6 +84,9 @@ def main():
       if before.get("measured") is True or before.get("attempt", 1) >= plan.get("attempts", 2):
         finished += 1
         continue
+    if lost.get(cell["id"], 0) >= MAX_LOST:  # it takes the machine down every time: leave it
+      given_up.append(cell["id"])
+      continue
     cell["attempt"] = 1 if before is None else before.get("attempt", 1) + 1
     key = cell["id"].split(".")[2]
     if len(picked) >= free or busy.get(key, 0) >= cell["model"].get("limit", 99):
@@ -85,11 +94,13 @@ def main():
       continue
     busy[key] = busy.get(key, 0) + 1
     commit = git("-c", "user.name=runs", "-c", "user.email=runs@users.noreply.github.com",
-                 "commit-tree", EMPTY_TREE, "-m", cell["id"])
+                 "commit-tree", EMPTY_TREE, "-m", f"{cell['id']} try {lost.get(cell['id'], 0) + 1}")
     pushed = subprocess.run(["git", "push", "-q", "origin", f"+{commit}:refs/runs/claim/{cell['id']}"], check=False)
     if pushed.returncode == 0:
       picked.append(cell)
   print(f"{finished} finished, {len(taken)} running, {len(picked)} started now, {waiting} waiting", file=sys.stderr)
+  for cell_id in given_up:
+    print(f"  left out, its machine was lost {lost[cell_id]} times: {cell_id}", file=sys.stderr)
   for cell in picked:
     print(f"  start {cell['id']}" + (f" (try {cell['attempt']})" if cell["attempt"] > 1 else ""), file=sys.stderr)
   print("cells=" + json.dumps(picked))
