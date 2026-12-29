@@ -1,11 +1,11 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-29T04:31:08Z",
+  "created": "2026-12-29T12:42:13Z",
   "harness": {
     "name": "redline",
     "model_api": "openai-compatible/gemma-4-26b",
-    "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
+    "tree": "9c22424ac60b6ed1e7ce10f1e0c1da79d2f689b4bd4b58681648c8c8c3c760bc",
     "files": {
       ".github/workflows/bench.yml": "100644 7935f38c3911f8564eed234d7b2de312c0eca027",
       ".github/workflows/dev.yml": "100644 54155b5f74e9a8c4b4ea8258f6e8de355ccb27cb",
@@ -30,7 +30,7 @@
       "plan/queue.json": "100644 ec842bd7009ad224c2757eec2d35e83226394912",
       "requirements.txt": "100644 915a06a2615485400ecea19c8699e5e11c260d0f",
       "serve.py": "100644 da7dea1830ff3d39fc9a17d9aaca0139e5844d59",
-      "submission.yaml": "100644 8b7adfd5121a1d50ccb8f3de50bae7cefae2e660",
+      "submission.yaml": "100644 0b077497cc075411a3180057711bceca54c26526",
       "survey.py": "100644 ee903381ff512af54615d7d5b1d83730c56f2a15",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tests/fake_evaluator.py": "100644 691128761b9d2dbed8999c34638c21c2b43efb87",
@@ -96,60 +96,60 @@
       "deleted": [],
       "skipped": []
     },
-    "division-26-specifications": {
+    "emergency-spillway-check": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval",
-      "trial": "division-26-specifications__zm9422g",
-      "ended": "ok",
-      "reward": 0.0,
-      "tree": "9c22424ac60b6ed1e7ce10f1e0c1da79d2f689b4bd4b58681648c8c8c3c760bc",
-      "files": {},
-      "final_message": "5a4a34de8e4488b5ba04b04b52e0e402ab4d3f14",
+      "trial": "emergency-spillway-check__azSv4bS",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.162162,
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
+      "files": {
+        "filesystem/Memo_to_Callaway_Spillway_2026-10-31.docx": "40913af73059f524eda1fa2bb42e569ceb919056"
+      },
+      "final_message": "446f4245903f88b991570e8f318dc0d639a886e4",
       "deleted": [],
       "skipped": []
     },
     "engineers-estimate-check": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval",
-      "trial": "engineers-estimate-check__7ZdSmUd",
+      "trial": "engineers-estimate-check__CAuaK36",
       "ended": "ok",
-      "reward": 0.043478,
-      "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
+      "reward": 0.065217,
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
       "files": {
         "app/tools/.apps_data/.coordinator/config/config.json": "f7b7354d29a0cf2c3ed1d97a7e92fc3782b2c6eb",
-        "filesystem/Correspondence/Client/Memo_to_Callaway_2026-10-31.docx": "7071645ae660f865124270ed37d87e77dba9871d",
-        "filesystem/calc_pipes.py": "ce41bde654400c003972575ee18366e489a67d81",
-        "filesystem/check_results.py": "7c74a40cfbccce7138d66014432f30f3c2b0e3f4"
+        "filesystem/Correspondence/Client/Memo_to_Callaway_2026-10-31.docx": "582a6291dc8a8ed248fc05772890e4fa4001c949"
       },
-      "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "final_message": "f023ddd4db7c48fec3c40f86b9332aab5990692d",
       "deleted": [],
       "skipped": []
     },
     "eor-review-corrections": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval",
-      "trial": "eor-review-corrections__McK2TtB",
+      "trial": "eor-review-corrections__YVDnbEU",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
       "files": {
-        "filesystem/dc_structural__eor_revision__blind/output/submission.zip": "5d127675e2477e6e8ce55d77bfbc0b056c45923a"
+        "filesystem/dc_structural__eor_revision__blind/output/submission.zip": "44147c24a2902f590b3bfca6be65554f80b55b7d"
       },
-      "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "final_message": "aa4ee844f5a5e55a39816e4b655f93273b3dc0d6",
       "deleted": [],
       "skipped": []
     },
     "foundation-strategy": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval",
-      "trial": "foundation-strategy__7TZfi3s",
+      "trial": "foundation-strategy__PEaxtu7",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
       "files": {
-        "filesystem/dc_structural__foundation_strategy__blind/output/submission.zip": "e59b3bb6aedeb2ab40ab2e7d7216c5f1eda1ee75"
+        "filesystem/dc_structural__foundation_strategy__blind/output/submission.zip": "1e52a1ee9f80f5b623c59d68cf673ff1c499d494"
       },
-      "final_message": "68cef3f3895d7fe6f8cbc3dc07e973e9b1deeca4",
+      "final_message": "9d58be8e5d5624a1bfec1227db0c12f185aa1a14",
       "deleted": [],
       "skipped": []
     },
@@ -164,18 +164,6 @@
         "filesystem/field_eng__constructability_4d__blind/output/submission.zip": "e43911d5ff69b0e3435606de1e052af96c7f5b11"
       },
       "final_message": "822ce4ed335470225bac6b426693e9033aca3eea",
-      "deleted": [],
-      "skipped": []
-    },
-    "heat-rejection-life-cycle-cost": {
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "run": "eval",
-      "trial": "heat-rejection-life-cycle-cost__EafXCCr",
-      "ended": "ok",
-      "reward": 0.0,
-      "tree": "9c22424ac60b6ed1e7ce10f1e0c1da79d2f689b4bd4b58681648c8c8c3c760bc",
-      "files": {},
-      "final_message": "895b8cdecfadca0aafd7f125e91260a92dd74d4e",
       "deleted": [],
       "skipped": []
     },
@@ -200,15 +188,31 @@
       "deleted": [],
       "skipped": []
     },
+    "les-mesh-resolution": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "run": "eval",
+      "trial": "les-mesh-resolution__2FwGNYw",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.109756,
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
+      "files": {
+        "filesystem/CFDME-2025-041_resolution_note_revA.docx": "cfae8aae1d40b8027b2b1c993a3119191d372b4e"
+      },
+      "final_message": "8b9961149890a615b8679a5e9796dcc902e7bf88",
+      "deleted": [],
+      "skipped": []
+    },
     "lv-cable-sizing": {
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval",
-      "trial": "lv-cable-sizing__wUvCefQ",
+      "trial": "lv-cable-sizing__6yFmYb5",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
-      "files": {},
-      "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
+      "files": {
+        "filesystem/electrical__lv_cable_sizing__blind/output/submission.zip": "9595fc758d9b3804037572e84aa40f2cefda1177"
+      },
+      "final_message": "8282b20afafd70441628c2498c7b8fc23fca9146",
       "deleted": [],
       "skipped": []
     },
@@ -254,14 +258,16 @@
       "deleted": [],
       "skipped": []
     },
-    "shoring-design-verification": {
+    "wind-diaphragm-shear": {
       "run": "eval",
-      "trial": "shoring-design-verification__pg28SWJ",
+      "trial": "wind-diaphragm-shear__SEC9KRb",
       "ended": "ok",
       "reward": 0.0,
-      "tree": "49b41f3db21922ee212d0a42d6ab7db27af00e9d8b4fd0a07555fb7fb7a78938",
+      "tree": "9c22424ac60b6ed1e7ce10f1e0c1da79d2f689b4bd4b58681648c8c8c3c760bc",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-      "files": {},
+      "files": {
+        "filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip": "bcb2f7ef23e2b4ae9676e6ceeea4805e23bc0efe"
+      },
       "final_message": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "deleted": [],
       "skipped": []
