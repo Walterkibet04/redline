@@ -276,6 +276,23 @@
    "minutes": 120,
    "publish": true,
    "ref": "7183c81da62bd43c4d54ae56120345e19b8bcf36"
+  },
+  {
+   "name": "l",
+   "tasks": [
+    "footing-settlement-verification",
+    "backfeed-energization-reply"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "plain"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "e0bfd9b60dd0d8f420c473c98a7cdf63f2577417"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
