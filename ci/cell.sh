@@ -17,6 +17,11 @@ task=$(get task); minutes=$(get minutes)
 step "room: more swap, and Docker's files on the big disk"
 sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap -q /mnt/swap2 \
   && sudo swapon /mnt/swap2 || true
+# The image layers of a job are unpacked on the system disk whatever Docker's own folder is, and the jobs with
+# application servers bring large images: clear the toolchains this machine ships with and a job never uses.
+sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+  /usr/share/swift 2> /dev/null || true
+df -h / | awk 'NR==2 {print "  / free: " $4}'
 sudo systemctl stop docker docker.socket
 sudo mkdir -p /mnt/docker /etc/docker
 [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json > /dev/null
