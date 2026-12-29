@@ -59,6 +59,17 @@ if os.environ.get("SHAM"):  # a model that types a Word memo as plain text: with
                             " z.writestr('word/document.xml', '<w:document/>'); z.close()\""})],
       "The memo is saved as out/memo.docx, a real Word file now.",
   ])
+if os.environ.get("ROWS"):  # a job that also hands in a requirements register, first with rows nobody can look up
+  HEAD = "document,clause,requirement,value\n"
+  WRONG = ["spec.txt / S-101,2.1,Limit of clause 1,91 kVA", "spec.txt,2.2,Limit of clause 2,see report",
+           "spec.txt,2.3,Limits,93 kVA; 5 circuits; 7 ways", "spec.txt,2.4,Clear width,15'-6\"", "spec.txt,2.5,Limit of clause 5,95 kVA",
+           "spec.txt,2.6,Own result,88.4 kVA"]
+  RIGHT = [f"spec.txt,2.{n},Limit of clause {n},{90 + n} kVA" for n in range(1, 7)] + ["S-101,title block,Sheet revision,REV B"]
+  write = lambda rows: [("write_file", {"path": "out/constraint_register.csv", "content": HEAD + "\n".join(rows) + "\n"})]
+  if os.environ["ROWS"] != "none":  # ROWS=none: the register is never written; ROWS=left: its rows are never put right
+    ENGINEER.insert(2, write([r.replace('"', '""') if '"' in r else r for r in WRONG]))
+  if os.environ["ROWS"] not in ("none", "left"):
+    ENGINEER.insert(6, write(RIGHT))
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
 RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
