@@ -1,0 +1,38 @@
+{
+ "id": "j.les-mesh-resolution.gemma.redline.1",
+ "attempt": 1,
+ "task": "les-mesh-resolution",
+ "model": "gemma-4-26b",
+ "model_file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+ "model_kind": "local",
+ "config": "redline",
+ "env": {
+  "COMPACT_AT_TOKENS": "22000",
+  "MAX_OUTPUT_TOKENS": "2500",
+  "RESULT_CHARS": "6000",
+  "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 120,
+ "exit_code": 0,
+ "score": 0.109756,
+ "reward": 0.109756,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 7180,
+ "tokens": {
+  "input": 458311,
+  "cache": 380590,
+  "output": 4171
+ },
+ "judge_model": "gemma-4-26b",
+ "model_calls": 32,
+ "wall_minutes": 185.9,
+ "commit": "7183c81da62bd43c4d54ae56120345e19b8bcf36",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+ "date": "2026-12-29T10:25:32Z"
+}
