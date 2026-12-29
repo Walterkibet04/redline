@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-29T10:47:18Z",
+  "harness": {
+    "name": "redline",
+    "model_api": "openai-compatible/gemma-4-26b",
+    "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
+    "files": {
+      ".github/workflows/artifacts.yml": "100644 4ca0e52473d0c1aa8e5348dcf1cfc679dbaf88c2",
+      ".github/workflows/bench.yml": "100644 7935f38c3911f8564eed234d7b2de312c0eca027",
+      ".github/workflows/check.yml": "100644 7cd4923c2277022f1f9b2cabcf1d80e0967e3022",
+      ".github/workflows/dev.yml": "100644 54155b5f74e9a8c4b4ea8258f6e8de355ccb27cb",
+      ".github/workflows/key.yml": "100644 604c3c0c210c8476b55a691e66cea20cafb7d029",
+      ".github/workflows/probe.yml": "100644 2bb5d8988ee2047b02dd78026c31e744695fd9af",
+      "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "README.md": "100644 69231c4abc9d1f4068c67b86560da6b45546a725",
+      "base.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
+      "brief.py": "100644 2f0cc73d8a4d27c598a015199742cfafe911a0b9",
+      "ci/artifacts.sh": "100644 db7f7c67db7a1cc0de5b337574fd0ca0592fcfd1",
+      "ci/bench.py": "100644 aa189b98ae554888224d2f239493daee8b89e24a",
+      "ci/cell.py": "100644 032bbbdce4c7372285232a4a3dc4e56b331c3073",
+      "ci/cell.sh": "100644 21d76cb5ee21a72a23dc8a5d72b734ed6f69c71d",
+      "ci/check.sh": "100644 0895be65ab92f62910e11b6ac7a4b5da5625a32c",
+      "ci/dispatch.py": "100644 93e52bac85073be446a65b39ebc95fb229cb57fa",
+      "ci/express.sh": "100644 a9f559782f99303c0532a2eafdb9ca2a492c7eb9",
+      "ci/express.yaml": "100644 96838ad91a70fc1107b4411e4219779b897b34a3",
+      "ci/llama.sh": "100644 373fdc0cc52480b812a65533340b3015922d691e",
+      "ci/probe.py": "100644 5d26b29c245c9094527d5839a93de1939576e489",
+      "ci/results.pub": "100644 b0ba57695e6d456a0b6852ba10927a360483dfdf",
+      "ci/send.sh": "100644 03a9ad805e771626131d9713cae33579499dd521",
+      "harness.py": "100644 6ecea66db90a0aaefff29c483f8eba00a6e5cda3",
+      "look.py": "100644 1df885c97ec3f95014d83c331cccedc13753fb35",
+      "plan/queue.json": "100644 2d46d49f10f9dc4f0e1528081dfb243d9e9872fb",
+      "requirements.txt": "100644 915a06a2615485400ecea19c8699e5e11c260d0f",
+      "serve.py": "100644 da7dea1830ff3d39fc9a17d9aaca0139e5844d59",
+      "submission.yaml": "100644 8b7adfd5121a1d50ccb8f3de50bae7cefae2e660",
+      "survey.py": "100644 ee903381ff512af54615d7d5b1d83730c56f2a15",
+      "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
+      "tests/check_model.py": "100644 c87fd903a974686a7013126896799983b957ead5",
+      "tests/fake_evaluator.py": "100644 691128761b9d2dbed8999c34638c21c2b43efb87",
+      "tests/fake_model.py": "100644 a9991850069dd7f1375a4a7f9a513cccd4cbe04c"
+    },
+    "commit": "7183c81da62bd43c4d54ae56120345e19b8bcf36",
+    "dirty": true
+  },
+  "tasks": {
+    "emergency-spillway-check": {
+      "run": "eval",
+      "trial": "emergency-spillway-check__azSv4bS",
+      "ended": "ok; graded again from its deliverables",
+      "reward": 0.162162,
+      "tree": "b96459fb6b8a67fab6f121744faf76d9c6a85a39cd4606f5da8501738e86db26",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/Memo_to_Callaway_Spillway_2026-10-31.docx": "40913af73059f524eda1fa2bb42e569ceb919056"
+      },
+      "final_message": "446f4245903f88b991570e8f318dc0d639a886e4",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
