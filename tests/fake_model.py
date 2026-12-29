@@ -84,8 +84,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         state["reviews"] += 1
     elif os.environ.get("RUNAWAY") and not state.get("ran_away"):
       turn, state["ran_away"] = RUNAWAY, True
-    elif body.get("tool_choice") == "none":
-      turn = "Notes: the work so far, in short."  # a summary or a closing answer was asked for
+    elif body.get("tool_choice") == "none":  # a summary or a closing answer was asked for; MUTE=1 gives none
+      turn = "" if os.environ.get("MUTE") else "Notes: the work so far, in short."
     else:
       turn = ENGINEER[min(state["played"], len(ENGINEER) - 1)]
       state["played"] += 1
