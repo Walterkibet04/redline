@@ -16,6 +16,7 @@ if [ ! -d "$kit/kit" ]; then
   git -C "$kit" checkout -q FETCH_HEAD
 fi
 
+rm -rf "$entry/artifacts"  # the folder is rebuilt from the list, so a run taken off the list leaves nothing behind
 runs=$(python3 -c "import json; print(' '.join(json.load(open('plan/artifacts.json'))['runs']))")
 for id in $runs; do
   [[ "$id" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "not a run id: $id"; exit 1; }
