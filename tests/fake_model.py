@@ -49,6 +49,16 @@ if os.environ.get("CUTOFF"):  # a model that types a long file into one call and
   ENGINEER[0:0] = [
       {"cut": ("bash", '{"command": "cat > big.py << \'EOF\'\\nrow_1 = 1\\nrow_2 = 2\\nrow_3')}
   ] * int(os.environ["CUTOFF"])
+if os.environ.get("SHAM"):  # a model that types a Word memo as plain text: with write_file, then in bash
+  ENGINEER[0:0] = [
+      [("write_file", {"path": "out/memo.docx", "content": "Memo\n\nThe total is 88 kVA.\n"})],
+      [("bash", {"command": "mkdir -p out && printf 'Memo\\n\\nThe total is 88 kVA.\\n' > out/memo.docx"})],
+  ] + ([] if os.environ["SHAM"] == "left" else [  # SHAM=left: it never puts the file right
+      "The memo is saved as out/memo.docx.",
+      [("bash", {"command": "python3 -c \"import zipfile; z = zipfile.ZipFile('out/memo.docx', 'w');"
+                            " z.writestr('word/document.xml', '<w:document/>'); z.close()\""})],
+      "The memo is saved as out/memo.docx, a real Word file now.",
+  ])
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
 RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
