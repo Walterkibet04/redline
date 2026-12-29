@@ -293,6 +293,41 @@
    "minutes": 120,
    "publish": true,
    "ref": "e0bfd9b60dd0d8f420c473c98a7cdf63f2577417"
+  },
+  {
+   "name": "m",
+   "tasks": [
+    "permission-to-operate-memo",
+    "pre-application-capacity-response",
+    "solar-supplemental-review",
+    "solar-witness-test-package"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "plain"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "1c54c25b16d38c4e5f17e2af86193fd9831542a8"
+  },
+  {
+   "name": "n",
+   "tasks": [
+    "footing-settlement-verification",
+    "shoring-design-verification"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "1c54c25b16d38c4e5f17e2af86193fd9831542a8"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
