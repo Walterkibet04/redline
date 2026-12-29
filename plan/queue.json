@@ -99,7 +99,12 @@
    "REVIEW_TURNS": "8",
    "ISSUE_BY": "0"
   },
-  "full": {}
+  "full": {},
+  "noledger": {
+   "MAX_ROUNDS": "1",
+   "REVIEW_TURNS": "8",
+   "LEDGER": "0"
+  }
  },
  "batches": [
   {
@@ -345,6 +350,33 @@
    "minutes": 120,
    "publish": true,
    "ref": "61fff60868838a2354064ce4b7a74e4c03e2c29c"
+  },
+  {
+   "name": "p",
+   "tasks": [
+    "roof-deck-design",
+    "seismic-diaphragm-shear",
+    "wind-diaphragm-shear",
+    "cooling-water-flush-plan",
+    "mv-conveyance-study",
+    "data-hall-device-takeoff",
+    "frame-extension-method",
+    "lv-cable-sizing",
+    "eor-review-corrections",
+    "foundation-strategy",
+    "heat-rejection-life-cycle-cost",
+    "division-26-specifications"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "noledger"
+   ],
+   "minutes": 180,
+   "publish": true,
+   "ref": "1bb8a12e637560d220f6baa701fe8ce19a5cafcf"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
