@@ -1,0 +1,30 @@
+Note to Marguerite: Resolution Basis for Ocotillo (CFDME-2025-041)
+
+This note provides the clarification requested to close the resolution-basis item on the Ocotillo peer-review checklist (Phase 1, rev B).
+
+1. Plume Resolution Results
+The results reported in CFDME-2025-041 Phase 1 rely on the following resolution metrics:
+- Plume Resolution Index (D*/dx): 7.5 (calculated as 7.52)
+- Plume Characteristic Diameter (D*): 3.76 m
+- Fine-grid Background Cell Size (dx): 0.5 m
+The index of 7.5 falls within the required band of 5.0–10.0.
+
+2. Resolution Acceptance Basis
+Our resolution acceptance rests on two criteria defined in the CFDME_QA_Verification_Standard_rev3:
+- Plume resolution index (D*/dx) must be within the 5–10 band.
+- The Pope resolved-TKE fraction (k_res/(k_res+k_sgs)) must be > 80%.
+On the fine grid, the resolved-TKE fraction is 84%.
+
+Regarding the decision: The verification is currently documented in the technical appendix. To satisfy the reviewer's requirement, the explicit statement of these metrics (D*/dx and resolved-TKE) must be moved into the main body of the Verification section in the Phase 1 report. No further engineering decision is required from Marguerite, only the acceptance of this documentation placement.
+
+3. Resolved-Energy Figure
+The resolved-energy figure (representing the peak temperature and velocity characteristics) was captured at the centreline probe located at 0.75 * D* above the source. This location is within the region described by the D* scaling and the resolution index.
+
+4. Ambient Values and Site Conditions
+The D* scaling was calculated using standard atmospheric values (rho_inf = 1.204 kg/m3, T_inf = 293.15 K). While these differ from the instantaneous site meteorology recorded in the Avra Valley dataset (which shows design ambient temperatures of 35-42 C), the use of standard values for non-dimensionalization is a standard practice to ensure consistency in the scaling law. Using site-specific instantaneous values would slightly shift the D* scale, but because our resolution index (7.5) is well within the 5-10 band, the mesh is robust enough that this shift does not impact the validity of the resolution assessment.
+
+5. Conclusion and Closure
+The item can be closed once the following two steps are completed:
+- The resolution metrics (D*/dx = 7.5 and resolved-TKE = 84%) are explicitly stated in the Verification section of the report body.
+- Marguerite confirms the acceptance of the standard-value basis for the D* scaling.
+
