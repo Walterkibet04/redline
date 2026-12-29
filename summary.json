@@ -1,0 +1,38 @@
+{
+ "id": "m.permission-to-operate-memo.gemma.redline.1",
+ "attempt": 1,
+ "task": "permission-to-operate-memo",
+ "model": "gemma-4-26b",
+ "model_file": "gemma-4-26B-A4B-it-UD-Q3_K_M.gguf",
+ "model_kind": "local",
+ "config": "redline",
+ "env": {
+  "COMPACT_AT_TOKENS": "22000",
+  "MAX_OUTPUT_TOKENS": "2500",
+  "RESULT_CHARS": "6000",
+  "REQUEST_EXTRA": "{\"chat_template_kwargs\": {\"enable_thinking\": false}}",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 120,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": null,
+ "measured": false,
+ "kind": "grader failed",
+ "seconds": 7194,
+ "tokens": {
+  "input": 554083,
+  "cache": 504412,
+  "output": 3557
+ },
+ "judge_model": "gemma-4-26b",
+ "model_calls": 38,
+ "wall_minutes": 234.7,
+ "commit": "1c54c25b16d38c4e5f17e2af86193fd9831542a8",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "date": "2026-12-29T16:25:42Z"
+}
