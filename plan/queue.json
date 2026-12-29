@@ -328,6 +328,23 @@
    "minutes": 120,
    "publish": true,
    "ref": "1c54c25b16d38c4e5f17e2af86193fd9831542a8"
+  },
+  {
+   "name": "o",
+   "tasks": [
+    "shoring-design-verification",
+    "les-mesh-resolution",
+    "engineers-estimate-check"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "61fff60868838a2354064ce4b7a74e4c03e2c29c"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
