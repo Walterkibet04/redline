@@ -161,6 +161,9 @@ ISSUE_LATE = """
 [{left} minutes left, and {path} {state}. Stop the analysis here. Next steps, in this order: write it complete and \
 valid, open it again as the checker will, and only then go back to refining.]"""
 
+HANDOVER = """No closing summary was written before the job ended. What stands, as the harness recorded it:
+{facts}"""
+
 STATES = {"missing": "does not exist yet", "stale": "still holds what it held when the job began"}
 FOLDER_STATES = {"missing": "has no file in it yet", "stale": "holds only what was there when the job began"}
 GOAL_SUMS = "/tmp/.redline/goal.sums"  # in the task container: what the deliverable held at the start
@@ -951,7 +954,39 @@ class Redline(Desk):
         await self.unstash(f"round-{best[1]}")
         await self.session.log(f"round {best[1]} is issued: the last changes broke something")
         return best[2]
-    return text
+    return text or await self.handover()
+
+  async def handover(self) -> str:
+    """A covering note of facts, for a job that ends before the engineer has written one.
+
+    Graders read the final message. An empty one says nothing about a deliverable that may well be in place, so
+    the harness states what it can see: the deliverable the brief names, the files written, the register.
+    """
+    try:
+      state, path = await self.standing()
+      files = await self.files()
+    except taskbridge.TaskError:
+      return ""
+    facts = []
+    if path:
+      facts.append(f"- The deliverable the brief names, {path}: {'in place' if state == 'ok' else self.words(state)}.")
+    if files:
+      names = [line.split(" ", 1)[1] for line in files]
+      facts.append(
+          "- Files created or changed during the job:\n"
+          + "\n".join(f"  {name}" for name in names[:40])
+          + (f"\n  and {len(names) - 40} more" if len(names) > 40 else "")
+      )
+    else:
+      facts.append("- No file was created or changed.")
+    if REGISTER and self.register.entries:
+      failing = self.register.failing("hard", "format")
+      facts.append(
+          f"- Requirements register: {len(self.register.entries)} entries; "
+          + (f"checks that do not hold: {', '.join(failing)}." if failing else "no check is failing.")
+      )
+    await self.session.log("no closing summary from the model: the harness hands over what it recorded")
+    return HANDOVER.format(facts="\n".join(facts))
 
   async def compact(self, force: bool = False) -> bool:
     before = len(self.messages)
