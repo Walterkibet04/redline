@@ -231,6 +231,51 @@
     "plain"
    ],
    "publish": true
+  },
+  {
+   "name": "j",
+   "tasks": [
+    "engineers-estimate-check",
+    "emergency-spillway-check",
+    "fill-compaction-acceptance",
+    "fire-solve-convergence",
+    "footing-settlement-verification",
+    "les-mesh-resolution",
+    "shoring-design-verification",
+    "backfeed-energization-reply",
+    "permission-to-operate-memo",
+    "pre-application-capacity-response",
+    "solar-supplemental-review",
+    "solar-witness-test-package"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline",
+    "plain"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "7183c81da62bd43c4d54ae56120345e19b8bcf36"
+  },
+  {
+   "name": "k",
+   "tasks": [
+    "landscape-sheet-revision",
+    "eor-review-corrections",
+    "foundation-strategy",
+    "lv-cable-sizing"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 120,
+   "publish": true,
+   "ref": "7183c81da62bd43c4d54ae56120345e19b8bcf36"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
