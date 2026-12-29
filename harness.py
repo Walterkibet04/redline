@@ -164,8 +164,25 @@ valid, open it again as the checker will, and only then go back to refining.]"""
 HANDOVER = """No closing summary was written before the job ended. What stands, as the harness recorded it:
 {facts}"""
 
-STATES = {"missing": "does not exist yet", "stale": "still holds what it held when the job began"}
-FOLDER_STATES = {"missing": "has no file in it yet", "stale": "holds only what was there when the job began"}
+SHAM = """The job is not issued as the brief asks: {path} {state}. A checker opens the file with the program for \
+its format and fails on anything else. You have {minutes} minutes left. Keep what you wrote, and write the file \
+again at exactly that path with a tool that produces the real format: {tool}. Open it once to see that it reads \
+back, then answer."""
+
+WRONG_TOOL = """error: nothing was written. {name} writes plain text, and a .{kind} file is not text: a checker \
+opens it with the program for that format and fails on anything else. Build {path} in bash with {tool}, then open \
+it once to see that it reads back."""
+
+STATES = {
+    "missing": "does not exist yet",
+    "stale": "still holds what it held when the job began",
+    "sham": "is not what its name says",
+}
+FOLDER_STATES = {
+    "missing": "has no file in it yet",
+    "stale": "holds only what was there when the job began",
+    "sham": "holds a file that is not what its name says",
+}
 GOAL_SUMS = "/tmp/.redline/goal.sums"  # in the task container: what the deliverable held at the start
 
 SENT_BACK = """Your work came back with marks. Fix each one in the delivered files, or, if a mark is wrong, say why in \
@@ -360,6 +377,11 @@ class Desk(Plain):
 
   async def use(self, name: str, args: dict[str, Any]) -> str:
     """Runs one tool: `look` here, the rest as the kit's loop does."""
+    if GUARD and name in ("write_file", "edit_file"):
+      kind = brief.packed(str(args.get("path") or ""))
+      if kind:  # text typed into a file named .docx is not a Word file, and the grader opens it as one
+        await self.session.log(f"{name} to a .{kind} path: refused, it writes text")
+        return WRONG_TOOL.format(name=name, kind=kind, path=args.get("path"), tool=brief.PACKED[kind])
     if name != "look":
       return await super().run_tool(name, args)
     await self.session.log(f"look {json.dumps(args)[:200]}")
@@ -653,6 +675,7 @@ class Redline(Desk):
     self.goal: list[dict[str, str]] = []  # the files the brief names as deliverables, best evidence first
     self.budget: float | None = None  # seconds the job had at its start
     self.reminded, self.issued = 0, False
+    self.sham: list[str] = []  # [what, kind] when the deliverable is not what its name says: ["text", "docx"]
     if REGISTER:
       self.tools += REGISTER_TOOLS
 
@@ -722,7 +745,10 @@ class Redline(Desk):
       if state == "ok":
         break
       minutes = "plenty of" if (left := self.session.time_left()) is None else int(left // 60)
-      if path:
+      if path and state == "sham":
+        await self.session.log(f"an answer, but {path} {self.words(state)}: sent back to work")
+        note = SHAM.format(path=path, state=self.words(state), minutes=minutes, tool=self.maker())
+      elif path:
         await self.session.log(f"an answer, but {path} {self.words(state)}: sent back to work")
         note = EMPTY_NAMED.format(path=path, state=self.words(state), minutes=minutes)
       else:
@@ -736,7 +762,17 @@ class Redline(Desk):
   def words(self, state: str) -> str:
     """How a state of the deliverable reads in a sentence after its path."""
     folder = bool(self.goal) and self.goal[0]["how"] == "folder"
+    if state == "sham" and len(self.sham) == 2:
+      what, kind = self.sham
+      found = f"is not a real .{kind} file (plain text or another format under that name)"
+      if what == "empty":
+        found = "is empty"
+      return f"holds a .{kind} file that {found}" if folder else found
     return (FOLDER_STATES if folder else STATES)[state]
+
+  def maker(self) -> str:
+    """A tool that writes a real file of the kind the deliverable was found not to be."""
+    return brief.PACKED.get(self.sham[1] if len(self.sham) == 2 else "", "a library for that format")
 
   async def standing(self) -> tuple[str, str]:
     """Where the deliverable stands: ("ok" | "missing" | "stale", its path).
@@ -754,6 +790,7 @@ class Redline(Desk):
         return "ok", ""  # the check itself failed: never hold a job back on that
       said = (result.get("output") or "").split()
       if said and said[0] in STATES:
+        self.sham = said[1:3] if said[0] == "sham" else []
         return said[0], goal["path"]
       return "ok", goal["path"]
     if self.mcp or await self.files():
@@ -777,12 +814,15 @@ class Redline(Desk):
     await self.session.log(
         f"turn {self.turns}, {used:.0%} of the time used, and {path} {self.words(state)}: reminder {self.reminded}"
     )
+    how = ""
+    if state == "sham":
+      how = f"\n[A real file of that kind is written with {self.maker()}, not typed as text.]"
     if self.reminded == 1 or left is None:
       clock = f"{self.turns} turns in"
       if self.budget and left is not None:
         clock = f"{int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
-      return ISSUE_NOW.format(clock=clock, path=path, state=self.words(state))
-    return ISSUE_LATE.format(left=int(left // 60), path=path, state=self.words(state))
+      return ISSUE_NOW.format(clock=clock, path=path, state=self.words(state)) + how
+    return ISSUE_LATE.format(left=int(left // 60), path=path, state=self.words(state)) + how
 
   def roots(self) -> list[str]:
     """The folders worth surveying: the working directory and any the brief names."""

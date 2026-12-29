@@ -110,16 +110,63 @@ def _find(target: dict[str, str], roots: list[str]) -> str:
   return f"find {where} -type f -exec sha256sum {{}} + 2>/dev/null | cut -d' ' -f1 | sort -u"
 
 
+# A file's name is a claim. A checker opens a .docx as a .docx and fails on plain text saved under that name, so
+# these kinds are checked by their first bytes. Each comes with a tool that writes a real one.
+PACKED = {
+    "docx": "python-docx (`from docx import Document`)",
+    "docm": "python-docx (`from docx import Document`)",
+    "xlsx": "openpyxl",
+    "xlsm": "openpyxl",
+    "pptx": "python-pptx",
+    "zip": "`zip`, or Python's zipfile",
+    "pdf": "a PDF library such as reportlab, or `soffice --headless --convert-to pdf` from a document",
+}
+
+
+def packed(path: str) -> str | None:
+  """The kind of `path` (its extension, lower case) if a text write cannot produce such a file, else None."""
+  ext = posixpath.splitext(path)[1][1:].lower()
+  return ext if ext in PACKED else None
+
+
+def _kinds(target: dict[str, str], roots: list[str], store: str) -> str:
+  """Shell that prints `empty <ext>` or `text <ext>` for the first target file that is not what its name says.
+
+  Office files and archives are zip packages and start with PK; a PDF carries %PDF in its first kilobyte. Nothing
+  is printed when every such file is real, and when the target has none of these kinds. A file that is word for
+  word what `mark_command` saw at the start is the job's own and is left alone.
+  """
+  q = _quote(target["path"])
+  if target["how"] == "path":
+    where = f"{q} -maxdepth 0"
+  elif target["how"] == "folder":
+    where = q
+  else:
+    where = " ".join(_quote(r) for r in roots) + f" -name {q}"
+  names = " -o ".join(f"-iname '*.{ext}'" for ext in PACKED)
+  return (
+      f"find {where} -type f \\( {names} \\) 2>/dev/null | sort | while IFS= read -r f; do "
+      'e=$(printf %s "${f##*.}" | tr A-Z a-z); '
+      f'grep -qx "$(sha256sum "$f" | cut -d" " -f1)" {store} 2>/dev/null && continue; '
+      'if [ ! -s "$f" ]; then echo "empty $e"; break; fi; '
+      'if [ "$e" = pdf ]; then head -c 1024 "$f" | LC_ALL=C grep -q "%PDF" || { echo "text $e"; break; }; '
+      'else [ "$(head -c 2 "$f" | tr -d "\\0")" = PK ] || { echo "text $e"; break; }; fi; '
+      "done"
+  )
+
+
 def mark_command(target: dict[str, str], roots: list[str], store: str) -> str:
   """A bash command for the start of a job: notes what the target holds before any work (often nothing, or a stub)."""
   return f"{_find(target, roots)} > {store}"
 
 
 def check_command(target: dict[str, str], roots: list[str], store: str) -> str:
-  """A bash command that prints where the target stands: `ok`, `missing` or `stale`.
+  """A bash command that prints where the target stands: `ok`, `missing`, `stale`, or `sham <what> <ext>`.
 
   `stale` means every file there is word for word what `mark_command` saw at the start: a stub nobody replaced, or
   templates nobody filled in. Content is compared, not dates, so a file copied with its old date still counts.
+  `sham` means a file is there and new, but is not what its name says: `empty docx`, or `text docx` for plain text
+  (or anything else) saved under a Word file's name.
 
   Args:
     target: One entry of what `targets` returned.
@@ -129,7 +176,8 @@ def check_command(target: dict[str, str], roots: list[str], store: str) -> str:
   return (
       f"now=$({_find(target, roots)}); "
       'if [ -z "$now" ]; then echo missing; '
-      f'elif [ -n "$(comm -13 {store} <(echo "$now") 2>/dev/null)" ] || [ ! -e {store} ]; then echo ok; '
+      f'elif [ -n "$(comm -13 {store} <(echo "$now") 2>/dev/null)" ] || [ ! -e {store} ]; then '
+      f'bad=$({_kinds(target, roots, store)}); if [ -n "$bad" ]; then echo "sham $bad"; else echo ok; fi; '
       "else echo stale; fi"
   )
 

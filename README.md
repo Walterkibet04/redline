@@ -26,12 +26,21 @@ A fifth set of rules comes from watching runs fail, and is about issuing the wor
   scores zero, whatever the working behind it is worth.
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
   Every round is kept and can be put back.
+- **A handover when the engineer writes none.** If a job ends before the model has given its closing summary, the
+  harness states what it can see: whether the deliverable the brief names is in place, and which files were
+  written. Graders read the final message, and an empty one says nothing about work that may be there.
+- **A file is what its name says.** Text typed into a file named `.docx`, `.xlsx`, `.zip` or `.pdf` is not that
+  file, and a grader opens it as one. The text-writing tools refuse such a path and name a tool that writes the
+  real format, and a deliverable whose first bytes contradict its name counts as not issued.
 - **No loops.** A call repeated with the same result, or reworded calls that keep returning the same thing, are
   pointed out. A turn that spends its whole output allowance thinking brings the thinking effort down. A tool call
   cut off at the output limit is told to send the file in parts, more firmly the second time; the size of one
   reply is stated up front.
 - **Trim once, not every turn.** When the conversation nears the model's limit, old tool results are cut in one
-  step down to a low-water mark, so the prompt cache survives the turns in between.
+  step down to a low-water mark, so that fewer turns pay for re-reading the whole prompt.
+
+Two of these did nothing measurable for the small models I could run: the note on cut-off calls and the one-step
+trimming. They stay because the argument for them holds at a hosted model's limits; the write-up gives the numbers.
 
 Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `GUARD` for the rules above, `STEADY` for the
 trimming; set to `0` to turn it off), so each can be measured on its own. With the first five off, the harness is
@@ -49,8 +58,9 @@ survey.py         the document list, built inside the task container with the st
 look.py           rendering PDF pages and images for the model
 base.py           the kit's reference agent loop (Google, Apache 2.0), unchanged
 taskbridge.py     the kit's protocol client (Google, Apache 2.0), unchanged
-tests/            a scripted model and a stand-in evaluator, for testing the flow without a model or Docker
+tests/            scripted models and a stand-in evaluator, for testing the flow without a model
 ci/, plan/        how the practice jobs were run on free machines (see below)
+artifacts/        what the harness delivered on the practice jobs (see below)
 ```
 
 ## Run it
@@ -61,6 +71,10 @@ With the [competition kit](https://github.com/google-research/ple) checked out n
 uv run python -m kit check ../redline                                  # build, start and smoke-test the entry
 uv run python eval/run.py ../redline --env-file local.env              # the 29 practice jobs
 ```
+
+`.github/workflows/check.yml` runs that check on every change: build, start, the smoke task, the MCP task and a
+cancelled task, on a copy of the entry that points at a scripted stand-in for the model (`tests/check_model.py`).
+It tests the plumbing; it says nothing about a model.
 
 To try the flow without a model or Docker:
 
@@ -79,9 +93,45 @@ own models, quantised to 3 bits) and gpt-oss 20B. `plan/queue.json` lists what t
 works through it, one practice job per machine. A run comes back as a git ref: the numbers in the open, the full
 log sealed, because it quotes practice jobs that may not be shared.
 
-At four tokens a second a job gets three hours instead of six and far fewer turns than a hosted model would
-have, so the absolute scores are low. What the runs are for is the comparison: the same model, the same job, with
-and without each routine.
+At four to five tokens a second a job gets two or three hours instead of six and far fewer turns than a hosted
+model would have, so the scores sit near zero in every configuration. What the runs are for is the comparison:
+the same model, the same job, with and without each routine.
+
+One run counts per job and arm. A run that did not reach the end of the agent's time (a full disk, a failed image
+build, a lost machine) was started again, and the first run that did reach the end is the one counted.
+Two of the twelve jobs with application servers never fit on a free machine's disk in either arm, and for a third
+no Redline run reached the end. Some runs were made twice, because a claim ran out while its machine was still
+working; where both copies came back, they agree on what was handed in.
+
+## What the runs show
+
+Runs that handed in a deliverable at all, out of the runs made:
+
+| Model and jobs | Reference loop | Redline |
+|---|---|---|
+| Gemma 4 26B, the twelve design jobs, two runs each | 9 of 24 | 19 of 23 |
+| gpt-oss 20B, the same twelve | 0 of 12 | 6 of 12 |
+| Gemma 4 26B, the five judged jobs without application servers | 0 of 5 | 4 of 5 |
+| Gemma 4 26B, the jobs with application servers that reached the end | 1 of 10 | 7 of 9 |
+
+The judged jobs were graded by the same small model, which is a weak and slow judge: it gave four of Redline's
+deliverables between 0.07 and 0.16 and two a zero. It could not grade six of the twelve deliverables handed in on
+these jobs: it timed out on three, and for three the grading request was larger than its context. Two of Redline's
+eleven were plain text saved under a Word file's name; the rule on file kinds above was added for that, after
+these runs.
+
+The two models fail in opposite ways. gpt-oss hands the job back in its first turn, and what helps is refusing an
+answer while the deliverable is missing. Gemma does not hand the job back but runs out of time with nothing
+issued, and what helps is the reminder. The write-up has the rest: where a frontier model loses its score on
+these jobs, what each routine is for, and what could not be measured without a budget.
+
+## The artifacts folder
+
+`artifacts/` holds what Redline delivered on 16 practice jobs with Gemma 4 26B (3-bit quantisation, on a CPU,
+two to three hours a job, and the same model as judge where a job needs one). `submission.yaml` names the
+competition's model, which I had no key to run; that is why the kit's review of the folder notes that the harness
+changed after the artifacts were made. `.github/workflows/artifacts.yml` fills the folder from the runs listed in
+`plan/artifacts.json`.
 
 ## Licence
 
