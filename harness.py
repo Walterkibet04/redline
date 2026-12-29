@@ -3,7 +3,7 @@
 """Redline: an engineering agent that marks up its own work before it issues it.
 
 `base.Agent` is the kit's reference loop (Apache 2.0, unchanged). Redline adds
-four things an engineering office has and a coding agent lacks. Each can be
+five things an engineering office has and a coding agent lacks. Each can be
 switched off, so every one of them can be measured on its own:
 
   SURVEY    the document list: what is in the folder, read without the model
@@ -13,6 +13,8 @@ switched off, so every one of them can be measured on its own:
             not leave the office
   REVIEW    a second engineer who sees the brief, the register and the files,
             but not how the first one got there
+  LEDGER    where the brief asks for a requirements register of its own, every
+            row of the one handed in is looked up in the project documents
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from typing import Any
 
 import base
 import brief
+import ledger
 import look
 import survey
 import taskbridge
@@ -37,7 +40,7 @@ def on(name: str) -> bool:
   return os.environ.get(name, "1").strip().lower() not in ("0", "false", "off", "no")
 
 
-SURVEY, LOOK, REGISTER, REVIEW = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", "REVIEW"))
+SURVEY, LOOK, REGISTER, REVIEW, LEDGER = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", "REVIEW", "LEDGER"))
 # The smaller rules: no answer is accepted while nothing has been delivered, a turn that is all thinking brings the
 # effort down, and a call repeated with the same result is pointed out.
 GUARD = on("GUARD")
@@ -123,6 +126,39 @@ source. For every hard and format entry write a check: a bash command that exits
 it. A check reads the deliverable itself and works the number out again; it never repeats a value you typed. Run them \
 with run_checks as you go."""
 
+LEDGER_TEXT = """
+   This job also hands in a requirements register of its own ({name}). The register tool does not write it: you do. \
+Each of its rows is looked up, and a requirement the design meets earns nothing when no row shows it in a form that \
+can be traced. Fill it as you read, not at the end: after each document, add its rows to the file while the clause \
+numbers are in front of you. The brief's own rules for the register come first; where it is silent:
+   - One requirement in a row: one document by its number, that document's own clause, one value. A clause that sets \
+three limits takes three rows. When two documents carry the same requirement (a standard and the project criteria, a \
+survey and a model), each gets its own row; never name both in one.
+   - The value is the figure the clause prints, as a decimal number with its unit (15.5 ft, not 15'-6"): not your \
+result, not your working, not "see sheet". From a table, name the table, the line and its figure.
+   - Where a document has no clause numbers, name the place in its own words: "response", "note 4", "row 27, cost cap".
+   - Not only limits. Also the rule behind each calculation, each table or catalogue line a number comes from, each \
+dimension corrected by an RFI, a survey or a model, each cap on cost, count or time.
+   - Nothing from a superseded document, another building, or a clause you have not opened.
+   Put the rows the design rests on first. run_checks looks the register up as well."""
+
+LEDGER_MARKS = """The requirements register you hand in, {path}, was looked up row by row in the project documents \
+({rows} rows). These rows a reader cannot trace:
+{found}
+Correct or split them, unless the brief allows them as they are; a document listed last needs a row only if your \
+design rests on it."""
+
+LEDGER_NONE = {
+    "missing": "The brief asks for a requirements register ({name}), and none has been written yet.",
+    "empty": "The requirements register {path} holds no row yet, or no header with a document and a clause column.",
+    "unreadable": "The requirements register {path} cannot be opened as the file its name says it is. Write it again.",
+}
+
+LEDGER_REVIEW = """
+- The brief asks for a requirements register, and each of its rows will be looked up. Check the rows behind the \
+governing numbers at their source: document, clause, value. Then name the rules, table lines, corrections and caps the \
+design rests on that no row shows."""
+
 REVIEWER = """You are the checking engineer. A colleague has finished a job, and nothing is issued until you have \
 marked it up. You get the brief, the requirements register and the list of delivered files. Your tools act inside the \
 same Linux container (bash starts in {workdir}, no internet).{mcp}{look}
@@ -133,7 +169,7 @@ Work independently:
 scripts first.
 - Look for what a register misses: a limit nobody wrote down, a superseded document used as current, a part of the \
 brief left out, a unit or rounding slip, two deliverables that disagree, a file that does not open or is in the wrong \
-place.
+place.{ledger}
 - Do not create or change any file outside /tmp.
 
 You have about {minutes} minutes. Finish with a JSON list and nothing else. One object for each finding, worst first:
@@ -619,7 +655,9 @@ class Reviewer(Desk):
     self.tools = [t for t in self.tools if t["function"]["name"] in own or t["function"]["name"] in keep]
     return text if self.mcp else ""
 
-  async def review(self, brief: str, register: Register, files: str, answer: str) -> list[dict[str, str]]:
+  async def review(
+      self, brief: str, register: Register, files: str, answer: str, handed_in: bool = False
+  ) -> list[dict[str, str]]:
     mcp = await self.connect_mcp()
     left = self.session.time_left()
     until = 0 if left is None else left * (1 - REVIEW_SHARE)
@@ -629,7 +667,11 @@ class Reviewer(Desk):
         {
             "role": "system",
             "content": REVIEWER.format(
-                workdir=self.session.workdir, mcp=mcp, look=LOOK_TEXT if LOOK else "", minutes=minutes
+                workdir=self.session.workdir,
+                mcp=mcp,
+                look=LOOK_TEXT if LOOK else "",
+                ledger=LEDGER_REVIEW if handed_in else "",
+                minutes=minutes,
             ),
         },
         {
@@ -676,6 +718,8 @@ class Redline(Desk):
     self.budget: float | None = None  # seconds the job had at its start
     self.reminded, self.issued = 0, False
     self.sham: list[str] = []  # [what, kind] when the deliverable is not what its name says: ["text", "docx"]
+    self.ledger: dict[str, str] | None = None  # the requirements register the brief asks for, if it asks for one
+    self.traced = ""  # what the last mark-up said about it
     if REGISTER:
       self.tools += REGISTER_TOOLS
 
@@ -699,6 +743,10 @@ class Redline(Desk):
           await session.exec(brief.mark_command(self.goal[0], self.roots(), GOAL_SUMS), 120)
         except taskbridge.TaskError:
           self.goal = []
+    if LEDGER and REGISTER:
+      self.ledger = ledger.wanted(session.instruction)
+      if self.ledger:
+        await session.log(f"the brief asks for a requirements register: {self.ledger_name()}")
     text = session.instruction
     if SURVEY:
       found = await survey.survey(session, self.roots())
@@ -717,7 +765,8 @@ class Redline(Desk):
                 limit=self.output_ceiling,
                 lines=self.part_lines(),
                 look=LOOK_TEXT if LOOK else "",
-                register=REGISTER_TEXT if REGISTER else "\n3. Note every requirement before you design.",
+                register=(REGISTER_TEXT if REGISTER else "\n3. Note every requirement before you design.")
+                + (LEDGER_TEXT.format(name=self.ledger_name()) if self.ledger else ""),
             ),
         },
         {"role": "user", "content": text},
@@ -845,7 +894,8 @@ class Redline(Desk):
       await self.session.log(f"register: {result}")
       return result
     if name == "run_checks" and REGISTER:
-      return await self.run_checks()
+      checked, traced = await self.run_checks(), await self.trace()
+      return f"{checked}\n\n{traced}" if traced else checked
     return await super().run_tool(name, args)  # with the note on repeated calls
 
   async def run_checks(self) -> str:
@@ -868,6 +918,32 @@ class Redline(Desk):
     if not ran:
       return "The register has no checks yet. Give every hard and format entry one."
     return f"{ran - fails} of {ran} checks hold.\n" + "\n".join(lines)
+
+  def ledger_name(self) -> str:
+    return (self.ledger or {}).get("name") or "the sheet named Register"
+
+  async def trace(self) -> str:
+    """Looks up the requirements register the job hands in; "" when none is asked for or every row can be traced."""
+    if not self.ledger:
+      return ""
+    goal = self.goal[0]["path"] if self.goal else ""
+    kept = [  # the brief's own demands on format and paths are not project requirements
+        [key, e["text"][:300], str(e.get("source") or "")[:120]]
+        for key, e in self.register.sorted()
+        if e["kind"] in ("hard", "soft") and not re.match(r"\W*(?:the )?brief\b", str(e.get("source") or ""), re.I)
+    ]
+    found = await ledger.look_up(self.session, self.ledger, self.roots(), goal, kept[:80])
+    if found is None:
+      return ""
+    if not found["rows"]:
+      state = found.get("state") if found.get("state") in LEDGER_NONE else "missing"
+      await self.session.log(f"register handed in: {state}")
+      return LEDGER_NONE[state].format(name=self.ledger_name(), path=found.get("path"))
+    counts = ", ".join(f"{k} {v}" for k, v in found.items() if isinstance(v, int) and v)
+    await self.session.log(f"register handed in: {counts}")
+    if not found.get("text"):
+      return ""
+    return LEDGER_MARKS.format(path=found.get("path"), rows=found["rows"], found=found["text"])
 
   # -- marking up --------------------------------------------------------------
 
@@ -916,12 +992,18 @@ class Redline(Desk):
         sheet.append(f"Hard requirements nobody has checked: {', '.join(bare)}. Write a check for each, and run it.")
     else:
       hard, form = [], []
+    traced = await self.trace()
+    # Rows are pointed out once: those the engineer has left as they are stay his call. A register with nothing in it
+    # is pointed out every time.
+    if traced and (traced != self.traced or not traced.startswith(LEDGER_MARKS[:36])):
+      sheet.append(traced)
+    self.traced = traced
     left = self.session.time_left()
     if REVIEW and not last and (left is None or left > self.finish_margin + 2 * MIN_ROUND_SEC):
       await self.stash("before-review")
       reviewer = Reviewer(self.session)
       findings = await reviewer.review(
-          self.session.instruction, self.register, "\n".join(files), answer
+          self.session.instruction, self.register, "\n".join(files), answer, handed_in=bool(self.ledger)
       )
       self.spent += reviewer.spent
       await self.unstash("before-review")  # the reviewer changes nothing, whatever it did
@@ -1055,7 +1137,7 @@ def shorten_clock(session: taskbridge.Session) -> None:
 
 async def solve(session: taskbridge.Session) -> str:
   shorten_clock(session)
-  if not (SURVEY or LOOK or REGISTER or REVIEW or GUARD):
+  if not (SURVEY or LOOK or REGISTER or REVIEW or GUARD):  # LEDGER works through the register's tools
     return await Plain(session).run()  # the kit's own loop, for comparison
   try:
     return await Redline(session).run()

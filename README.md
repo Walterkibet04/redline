@@ -6,7 +6,7 @@ competition.
 
 The benchmark's paper shows where agents lose marks: they meet about nine requirements in ten, yet fewer than
 half of their deliverables meet every hard one, and a single missed hard limit takes most of a design's score
-with it. An engineering office has routines against exactly that. Redline gives the agent four of them.
+with it. An engineering office has routines against exactly that. Redline gives the agent five of them.
 
 | | In an office | In Redline |
 |---|---|---|
@@ -14,8 +14,17 @@ with it. An engineering office has routines against exactly that. Redline gives 
 | **Look** | Drawings are read by eye, title block first | A PDF page or an image is rendered and shown, whole sheet first, then a box around the detail |
 | **Register** | Requirements are kept in a register | Each requirement goes in with its source and a command that checks it against the delivered files; the checks run before anything is issued |
 | **Review** | A second engineer checks before issue | A second agent gets the brief, the register and the files, but not the first one's reasoning; its marks go back to the first |
+| **Ledger** | A requirements list that leaves the office is looked up line by line | Where the brief asks for a requirements register as a deliverable, every row of the one handed in is looked up in the project documents by a script |
 
-A fifth set of rules comes from watching runs fail, and is about issuing the work at all:
+The ledger check exists because of what good runs lose. Twelve of the 29 practice briefs want a register of the
+requirements the design was held to, and score it, most of them on the terms that a requirement it does not show earns
+nothing. In the organisers' own published runs, 17 hard requirements went uncredited on five of those jobs, and 11 of
+the 17 stood in the register all the same, in rows that are hard to trace: two documents or two clauses in one row,
+several limits in one value, feet and inches, "see sheet". The script marks such rows (10 of those 11), names project
+documents no row cites and requirements the agent noted but did not hand in, and costs no model call. The agent is also
+told to fill the register as it reads, not at the end.
+
+A further set of rules comes from watching runs fail, and is about issuing the work at all:
 
 - **The deliverable is tracked by name.** The brief is read for the file it asks for ("write your deliverable to
   ...", "Save it as ..."), so the harness can tell an issued job from one that is still scripts and notes, and a
@@ -42,9 +51,10 @@ A fifth set of rules comes from watching runs fail, and is about issuing the wor
 Two of these did nothing measurable for the small models I could run: the note on cut-off calls and the one-step
 trimming. They stay because the argument for them holds at a hosted model's limits; the write-up gives the numbers.
 
-Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `GUARD` for the rules above, `STEADY` for the
-trimming; set to `0` to turn it off), so each can be measured on its own. With the first five off, the harness is
-the kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never), `MAX_ROUNDS`
+Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `LEDGER`, `GUARD` for the rules above, `STEADY` for
+the trimming; set to `0` to turn it off), so each can be measured on its own. `LEDGER` reports through the register's
+tools and is off when `REGISTER` is. With `SURVEY`, `LOOK`, `REGISTER`, `REVIEW` and `GUARD` off, the harness is the
+kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never), `MAX_ROUNDS`
 how often work can be sent back, and `EFFORT_PLAN` the thinking effort by phase of the job.
 
 ## Files
@@ -55,10 +65,11 @@ serve.py          entry point: a WebSocket server speaking the competition's pro
 harness.py        Redline itself: the register, the review, the rounds
 brief.py          reads a brief for the files it asks to be delivered
 survey.py         the document list, built inside the task container with the standard library only
+ledger.py         looks up the rows of a handed-in requirements register, inside the task container
 look.py           rendering PDF pages and images for the model
 base.py           the kit's reference agent loop (Google, Apache 2.0), unchanged
 taskbridge.py     the kit's protocol client (Google, Apache 2.0), unchanged
-tests/            scripted models and a stand-in evaluator, for testing the flow without a model
+tests/            scripted models, a stand-in evaluator and a check of the register look-up, all without a model
 ci/, plan/        how the practice jobs were run on free machines (see below)
 artifacts/        what the harness delivered on the practice jobs (see below)
 ```
@@ -83,6 +94,7 @@ pip install -r requirements.txt
 python tests/fake_model.py 8099 &
 PORT=8765 MODEL_BASE_URL=http://127.0.0.1:8099/v1 MODEL_API_KEY=x MODEL_NAME=fake python serve.py &
 mkdir -p /tmp/job && python tests/fake_evaluator.py ws://127.0.0.1:8765 /tmp/job "Write out/report.md"
+python tests/check_ledger.py                                           # the register look-up on a made-up folder
 ```
 
 ## How the practice jobs were run
