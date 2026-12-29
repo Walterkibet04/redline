@@ -37,7 +37,21 @@ for secret in "${HF_TOKEN:-}" "${GH_TOKEN:-}" "${VERTEX_API_KEY:-}"; do
 done
 
 work=$(mktemp -d)
-mkdir "$work/done" "$work/log" "$work/art"
+mkdir "$work/done" "$work/log" "$work/art" "$work/before"
+
+# A cell runs once. If the plan started it on a second machine while the first still worked, the result that came
+# back first stands and this one is not sent: a cell's numbers do not change after they were read.
+attempt=$(python3 ci/cell.py get "$cell" attempt 2> /dev/null || echo 1)
+git -C "$work/before" init -q
+if git -C "$work/before" fetch -q --depth 1 "$origin" "refs/runs/done/$id" 2> /dev/null; then
+  reported=$(git -C "$work/before" show FETCH_HEAD:summary.json 2> /dev/null \
+    | python3 -c "import json, sys; print(int(json.load(sys.stdin).get('attempt', 1)))" 2> /dev/null || echo 0)
+  if [ "$reported" -ge "${attempt:-1}" ]; then
+    echo "$id was already reported by another machine: that result stands, this one is not sent"
+    git push -q "$origin" ":refs/runs/claim/$id" 2> /dev/null || true
+    exit 0
+  fi
+fi
 cp "$run/summary.json" "$work/done/"
 push "$work/done" "refs/runs/done/$id"
 

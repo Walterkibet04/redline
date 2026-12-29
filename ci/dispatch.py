@@ -14,7 +14,7 @@ import sys
 import time
 
 CLAIM_SECONDS = 6.5 * 3600  # a job lasts six hours at most
-SETUP_MINUTES = 45  # what a cell needs on top of its job's minutes: tools, the model, the grading, sending
+SHORTEST_CLAIM = 4 * 3600  # no claim runs out sooner: tools, the model and a job's image come before its minutes
 MAX_LOST = 2  # machines a cell may lose in a row without ever reporting back, before the plan stops starting it
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
@@ -56,7 +56,9 @@ def main():
   git("hash-object", "-t", "tree", "-w", "/dev/null")  # the empty tree, for the claims
   now, taken = time.time(), set()
   # A claim holds a slot for as long as its cell can last. A machine that is lost never drops its claim, and should
-  # not keep the slot for the rest of the six hours.
+  # not keep the slot for the rest of the six hours. A cell lasts well beyond its job's minutes: a judged job is
+  # graded by the same slow model, up to three passes, and that has taken longer than the job itself. A claim that
+  # runs out while its machine still works starts the cell a second time, so three times the minutes are allowed.
   minutes = {cell["id"]: cell["minutes"] for cell in cells(plan)}
   longest = max(minutes.values(), default=360)
   lost = {}  # cells whose claim outlived its job: the machine went away, and nothing came back
@@ -64,7 +66,7 @@ def main():
                  "refs/runs/claim").splitlines():
     name, stamp, subject = (ref.split(" ", 2) + [""])[:3]
     cell_id = name.split("refs/runs/claim/", 1)[1]
-    lifetime = min(CLAIM_SECONDS, (minutes.get(cell_id, longest) + SETUP_MINUTES) * 60)
+    lifetime = min(CLAIM_SECONDS, max(SHORTEST_CLAIM, minutes.get(cell_id, longest) * 3 * 60))
     if now - int(stamp) < lifetime:
       taken.add(cell_id)
     else:
