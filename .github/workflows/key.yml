@@ -1,21 +1,37 @@
 name: key
 
-# A two-minute check that the express-mode key works and which models it reaches. No task data.
+# A few minutes' check that the keys for hosted models work, and what they reach. No task data.
 on:
   workflow_dispatch:
 
 jobs:
   ask:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+      BASETEN_API_KEY: ${{ secrets.BASETEN_API_KEY }}
     steps:
       - uses: actions/checkout@v5
-      - name: Ask each model one short question
+      - name: Vertex AI in express mode
+        if: env.VERTEX_API_KEY != ''
         run: |
           curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
           export PATH="$HOME/.local/bin:$PATH"
           sudo chown "$USER" /mnt
           export MODEL_API_KEY=$(openssl rand -hex 24)
-          bash ci/express.sh gemini-3.1-pro-preview gemini-3-flash-preview
+          bash ci/express.sh gemini-3.1-pro-preview gemini-3-flash-preview || true
+          kill "$(cat /mnt/proxy/proxy.pid)" || true
+      - name: The hosted open-weight models of the plan
+        if: env.BASETEN_API_KEY != ''
+        run: |
+          sudo chown "$USER" /mnt
+          export MODEL_API_KEY=$(openssl rand -hex 24)
+          python3 ci/limits.py
+          for name in $(jq -r '.models | to_entries[] | select(.value.kind == "hosted") | .key' plan/queue.json); do
+            python3 ci/limits.py "$name" /tmp/cell.json
+            bash ci/hosted.sh /tmp/cell.json || echo "$name: not usable"
+            tail -4 /mnt/proxy/proxy.log
+            kill "$(cat /mnt/proxy/proxy.pid)" || true
+            sleep 1
+          done

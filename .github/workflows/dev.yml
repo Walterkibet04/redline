@@ -1,6 +1,7 @@
 name: dev
 
-# Runs the practice jobs listed in plan/queue.json on free test machines, each with a local open-weight model.
+# Runs the practice jobs listed in plan/queue.json on free test machines, each with an open-weight model: one that runs
+# on the machine itself, or a hosted one that keeps nothing it is sent.
 # One job of this workflow is one cell of the plan (a practice job, a model, a set of harness switches). When a
 # cell ends it starts this workflow again, so the plan is worked through a few cells at a time.
 on:
@@ -42,6 +43,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+      BASETEN_API_KEY: ${{ secrets.BASETEN_API_KEY }}
       LLAMA_REF: ${{ matrix.llama }}
       CELL: ${{ toJson(matrix) }}
     steps:
