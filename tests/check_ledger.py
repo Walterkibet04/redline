@@ -27,9 +27,19 @@ EDS-4 Rev 1,2.1,Feeder load,70 kVA
 '''
 EXPECTED = {"two": 2, "many": 1, "vague": 1, "feet": 1, "clause": 1, "value": 1, "dead": 1, "silent": 1}
 
+# A register in columns the brief named itself: no clause column, and cells written the brief's way.
+OWN = '''id,requirement,source,value,where_met
+R1,Feeder 1 load,"EDS-4 2.1, 2.2",91 kVA,out/report.md
+R2,Clear width,RFI-007 / EDS-4,"15'-6""; 3 ways; 7 circuits",out/report.md
+R3,Feeder 1 load,EDS-4 Rev 1,70 kVA,out/report.md
+'''
+
 BRIEFS = [
-    ("Deliver `constraint_register.xlsx`, one row per requirement you applied.", {"name": "constraint_register.xlsx", "sheet": ""}),
-    ("| `Register` | `document`, `clause`, `requirement`, `value` |", {"name": "", "sheet": "register"}),
+    ("Deliver `constraint_register.xlsx`, one row per requirement: document, clause, value.",
+     {"name": "constraint_register.xlsx", "sheet": "", "clause": "yes"}),
+    ("| `Register` | `document`, `clause`, `requirement`, `value` |", {"name": "", "sheet": "register", "clause": "yes"}),
+    ("Deliver `requirements-register.csv` with the columns `id,requirement,source`.",
+     {"name": "requirements-register.csv", "sheet": "", "clause": ""}),
     ("Fill in `disposition_register.csv`, one row per review comment.", None),
     ("Item 54 on the verification register has to close before Friday.", None),
 ]
@@ -71,8 +81,14 @@ def main():
             ["S1", "Spare breaker spaces: 20 percent", "EDS-4 3.4"]]
     found = look_up(kept=kept)
     assert found["left_out"] == 1 and "S1: Spare breaker spaces" in found["text"], found["text"]
+    (job / "out/constraint_register.csv").write_text(OWN)
+    assert look_up()["state"] == "empty"  # the brief wants document and clause, and this has no clause column
+    found = look_up(clause="")
+    assert found["rows"] == 3 and found["dead"] == 1 and not any(found[k] for k in EXPECTED if k != "dead"), found
+    (job / "out/constraint_register.csv").write_text("id,requirement,status\nR1,Feeder 1 load,met\n")
+    assert look_up(clause="")["state"] == "own"
     (job / "out/constraint_register.csv").write_text(ROWS.split("\n")[0] + "\n")
-    assert look_up()["state"] == "empty"
+    assert look_up()["state"] == look_up(clause="")["state"] == "empty"
     (job / "out/constraint_register.xlsx").write_text("typed as text")
     assert look_up(name="constraint_register.xlsx")["state"] == "unreadable"
   print("ledger: ok")
