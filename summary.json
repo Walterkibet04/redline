@@ -1,0 +1,53 @@
+{
+ "id": "r.roof-deck-design.dsflash.full.1",
+ "attempt": 1,
+ "task": "roof-deck-design",
+ "model": "deepseek-v4.1-flash",
+ "model_file": null,
+ "model_kind": "hosted",
+ "config": "full",
+ "env": {
+  "COMPACT_AT_TOKENS": "90000",
+  "MAX_OUTPUT_TOKENS": "16000",
+  "RESULT_CHARS": "20000",
+  "REASONING_EFFORT": "high",
+  "MAX_TOKENS": "14e6",
+  "ISSUE_BY": "35,0.35;50,0.5",
+  "HOLD_AT": "70,0.6",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 270,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 4415,
+ "tokens": {
+  "input": 5776947,
+  "cache": 5187840,
+  "output": 217482
+ },
+ "judge_model": "deepseek-v4.1-flash",
+ "model_calls": 93,
+ "used": {
+  "calls": 93,
+  "prompt_tokens": 5785430,
+  "cached_tokens": 5192960,
+  "completion_tokens": 217761,
+  "cost": 0.3918,
+  "waited_seconds": 3494,
+  "busy_answers": 0,
+  "broken_off": 0,
+  "refused": 2,
+  "sent": 93
+ },
+ "wall_minutes": 80.2,
+ "commit": "da463bb5e5562d7294d0dee5017aa398af4dc4f8",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "date": "2026-12-30T07:43:06Z"
+}
