@@ -73,6 +73,10 @@ if os.environ.get("ROWS"):  # a job that also hands in a requirements register, 
 # HOARD=1: a model that reads on through every reminder and writes only when the job is put on hold; HOARD=never: not then
 # either. SLOW=<s>: seconds each answer takes.
 HOARD, SLOW = os.environ.get("HOARD", ""), float(os.environ.get("SLOW") or 0)
+# BUSY=<a>-<b>: the calls from the ath to the bth are answered "overloaded".
+BUSY = [int(n) for n in os.environ["BUSY"].split("-")] if os.environ.get("BUSY") else [0, -1]
+# STUBBORN=1: a model that calls a tool even where only text was asked for, until it is told a second time.
+STUBBORN = bool(os.environ.get("STUBBORN"))
 # USAGE=<n>: every call reports a conversation of n tokens. REFUSE=<n>: from the nth call on, the endpoint refuses.
 USAGE, REFUSE = int(os.environ.get("USAGE") or 0), int(os.environ.get("REFUSE") or 0)
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
@@ -102,10 +106,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
       with open(os.path.join(os.environ["DUMP"], f"{state['calls']:03d}.json"), "w", encoding="utf-8") as f:
         json.dump(body, f, indent=1)
     time.sleep(SLOW)
-    if REFUSE and state["calls"] >= REFUSE:
-      print(f"  model call {state['calls']}: refused", file=sys.stderr)
+    busy = BUSY[0] <= state["calls"] <= BUSY[1]
+    if busy or REFUSE and state["calls"] >= REFUSE:
+      print(f"  model call {state['calls']}: {'busy' if busy else 'refused'}", file=sys.stderr)
       said = b'{"error": {"message": "the limit for this key is reached", "code": 403}}'
-      self.send_response(403)
+      if busy:
+        said = b'{"error": {"message": "This model is currently experiencing high demand.", "code": 503}}'
+      self.send_response(503 if busy else 403)
       self.send_header("Content-Type", "application/json")
       self.send_header("Content-Length", str(len(said)))
       self.end_headers()
@@ -125,6 +132,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
       turn, state["ran_away"] = RUNAWAY, True
     elif body.get("tool_choice") == "none":  # a summary or a closing answer was asked for; MUTE=1 gives none
       turn = "" if os.environ.get("MUTE") else "Notes: the work so far, in short."
+      if STUBBORN and "No tool can be called" not in str(messages[-1].get("content")):
+        turn = [("bash", {"command": "ls docs"})]
     elif HOARD and not state.get("told"):
       state["told"] = HOARD != "never" and any("Hold point." in str(m.get("content")) for m in messages)
       turn = [("bash", {"command": f"seq {state['calls']} 2000"})]  # one more read even after the order
