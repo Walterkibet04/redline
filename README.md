@@ -30,9 +30,13 @@ A further set of rules comes from watching runs fail, and is about issuing the w
   ...", "Save it as ..."), so the harness can tell an issued job from one that is still scripts and notes, and a
   real deliverable from the starting stub nobody replaced. An answer is not accepted while that file is missing or
   unchanged.
-- **Issue early.** When a third of the time or 60 model turns have gone and the deliverable does not exist, the
-  agent is told so under its next tool result, and once more later. A job that ends before its deliverable exists
-  scores zero, whatever the working behind it is worth.
+- **Issue early.** When a third of the time (or of the model tokens the job may use) or 60 model turns have gone and
+  the deliverable does not exist, the agent is told so under its next tool result, and once more at half or 90 turns.
+  A job that ends before its deliverable exists scores zero, whatever the working behind it is worth.
+- **A hold point.** A job that reads on through both reminders is put on hold after 120 turns or 60 percent of its
+  time or tokens. The agent is ordered to write the deliverable with its next call, and until the file exists what its
+  calls return is cut to 1,500 characters. The hold is given up after 40 turns, so that a brief read wrongly cannot
+  block a job, and comes back once when only about five more turns fit.
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
   Every round is kept and can be put back.
 - **A handover when the engineer writes none.** If a job ends before the model has given its closing summary, the
@@ -41,6 +45,11 @@ A further set of rules comes from watching runs fail, and is about issuing the w
 - **A file is what its name says.** Text typed into a file named `.docx`, `.xlsx`, `.zip` or `.pdf` is not that
   file, and a grader opens it as one. The text-writing tools refuse such a path and name a tool that writes the
   real format, and a deliverable whose first bytes contradict its name counts as not issued.
+- **An empty register is pointed out** after 15 turns and once more after 45. What stands in it is given back to the
+  agent when older results have dropped out of the conversation.
+- **A busy model is waited out** for up to forty minutes. The kit's loop gives up after four, and a job has hours.
+- **Notes that come back as a tool call are asked for once more.** Told that no tool may be called, some models call
+  one all the same, and the notes or the closing summary they were asked for would be lost.
 - **No loops.** A call repeated with the same result, or reworded calls that keep returning the same thing, are
   pointed out. A turn that spends its whole output allowance thinking brings the thinking effort down. A tool call
   cut off at the output limit is told to send the file in parts, more firmly the second time; the size of one
@@ -59,9 +68,13 @@ trimming. They stay because the argument for them holds at a hosted model's limi
 Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `LEDGER`, `GUARD` for the rules above, `STEADY` for
 the trimming; set to `0` to turn it off), so each can be measured on its own. `LEDGER` reports through the register's
 tools and is off when `REGISTER` is. With `SURVEY`, `LOOK`, `REGISTER`, `REVIEW` and `GUARD` off, the harness is the
-kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never), `MAX_ROUNDS`
-how often work can be sent back, `MAX_TOKENS` the stop (`0` for none), and `EFFORT_PLAN` the thinking effort by phase
-of the job.
+kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never, and no hold point
+either), `HOLD_AT` when the hold point does, `MAX_ROUNDS` how often work can be sent back, `MAX_TOKENS` the stop (`0`
+for none), and `EFFORT_PLAN` the thinking effort by phase of the job.
+
+`submission.yaml` allows replies of up to 64,000 tokens, thinking included; Gemini 4 Neon's own limit is 65,536. The
+thinking level stays at the loop's `high`, one step below the gateway's default for this model: the last step is
+reported to add about two index points for some 70 percent more cost. `REASONING_EFFORT: "xhigh"` asks for it.
 
 ## Files
 
@@ -163,7 +176,14 @@ these jobs, what each routine is for, and what could not be measured without a b
 two to three hours a job, and the same model as judge where a job needs one). `submission.yaml` names the
 competition's model, which I had no key to run; that is why the kit's review of the folder notes that the harness
 changed after the artifacts were made. `.github/workflows/artifacts.yml` fills the folder from the runs listed in
-`plan/artifacts.json`.
+`plan/artifacts.json`. The harness that made each one is the one at this commit:
+
+| Commit | Practice jobs |
+|---|---|
+| `1bb8a12` | cooling-water-flush-plan, data-hall-device-takeoff, eor-review-corrections, foundation-strategy, frame-extension-method, heat-rejection-life-cycle-cost, lv-cable-sizing, mv-conveyance-study, roof-deck-design, seismic-diaphragm-shear, wind-diaphragm-shear |
+| `5a09179` | data-center-site-model, data-hall-mep-routing, landscape-sheet-revision |
+| `61fff60` | engineers-estimate-check, les-mesh-resolution |
+| `7183c81` | emergency-spillway-check |
 
 ## Licence
 

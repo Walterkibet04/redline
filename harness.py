@@ -62,19 +62,24 @@ EFFORT_PLAN = dict(part.split("=", 1) for part in os.environ.get("EFFORT_PLAN", 
 LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
-# When the first complete deliverable is due: after this many model turns or this share of the time, whichever comes
-# first, and again at the second pair. "0" switches the reminders off, and the hold point with them.
+# When the first complete deliverable is due: after this many model turns or this share of the time (or of the model
+# tokens the job may use), whichever comes first, and again at the second pair. "0" switches the reminders off, and the
+# hold point with them.
 ISSUE_BY = [
     (int(a), float(b))
     for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "60,0.35;90,0.5").split(";") if "," in part)
 ]
 # The hold point, for a job that reads on through both reminders: from here until the deliverable exists the results of
-# its calls are cut short. It also comes when no more than HOLD_PACE turns fit in the time left at the pace of the last
-# few. "0" switches it off.
+# its calls are cut short. It also comes when no more than HOLD_PACE turns fit in the time or the tokens left. "0"
+# switches it off.
 HOLD_AT = [float(n) for n in os.environ.get("HOLD_AT", "120,0.6").split(",")] if ISSUE_BY else [0.0]
 HOLD_PACE = 5
 HOLD_CHARS = 1_500
-HOLD_TURNS = 25  # at most, so that a brief read wrongly never blocks a job
+HOLD_TURNS = 40  # at most, so that a brief read wrongly never blocks a job; a large package has taken 21
+REGISTER_BY = (15, 45)  # turns after which an empty register is pointed out
+# A busy or failing endpoint is waited out for about forty minutes. The kit's loop gives up after four, and a job has
+# hours.
+WAITS = base.RETRY_WAITS + (240,) * 9
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
 REVIEW_SHARE = 0.25  # of the time left, at most, for one review
 MIN_ROUND_SEC = 420  # no new round starts with less time than this before the wrap-up
@@ -206,9 +211,13 @@ go on improving it in place. A job that ends before its deliverable exists score
 it is worth.]"""
 
 ISSUE_LATE = """
-[{turns} turns in, {left} minutes left, and {path} {state}. Stop the analysis here. Next steps, in this order: \
-write it complete and valid, open it again as the checker will, and only then go back to refining. The job goes on \
-hold if it is not there soon.]"""
+[{clock}, and {path} {state}. Stop the analysis here. Next steps, in this order: write it complete and valid, open it \
+again as the checker will, and only then go back to refining. The job goes on hold if it is not there soon.]"""
+
+UNREGISTERED = """
+[{turns} turns in, the requirements register is empty. Enter with one register call every requirement you have read so \
+far: id, kind, text with its number and unit, source. Older results drop out of this conversation as it grows; what \
+stands in the register is given back to you.]"""
 
 HOLD = """Hold point. {clock}, and {path} {state}. A job that ends like this scores zero, whatever the working \
 behind it is worth, so reading and analysis stop here. With your next call write every file the brief asks for: \
@@ -239,6 +248,8 @@ back, then answer."""
 WRONG_TOOL = """error: nothing was written. {name} writes plain text, and a .{kind} file is not text: a checker \
 opens it with the program for that format and fails on anything else. Build {path} in bash with {tool}, then open \
 it once to see that it reads back."""
+
+PLAIN_TEXT = """No tool can be called at this point, and nothing you call will run. Answer in plain text, now."""
 
 STATES = {
     "missing": "does not exist yet",
@@ -407,6 +418,17 @@ class Desk(Plain):
     self.spent, self.tokens = 0.0, 0.0
     if LOOK:
       self.tools.append(LOOK_TOOL)
+
+  async def stream(
+      self, messages: list[dict[str, Any]], tool_choice: str, reserve: float, head: str | None = None
+  ) -> base.Reply:
+    """One model call. Asked for text only (its notes, a summary, the findings), some models call a tool all the same."""
+    reply = await super().stream(messages, tool_choice, reserve, head)
+    if tool_choice != "none" or not GUARD or not reply.calls or base.visible(reply.text):
+      return reply
+    await self.report(reply)
+    await self.session.log("asked for text, and a tool was called: asked once more")
+    return await super().stream([*messages, {"role": "user", "content": PLAIN_TEXT}], tool_choice, reserve, head)
 
   async def record(self, reply: base.Reply) -> None:
     await super().record(reply)
@@ -775,7 +797,8 @@ class Redline(Desk):
     self.goal: list[dict[str, str]] = []  # the files the brief names as deliverables, best evidence first
     self.budget: float | None = None  # seconds the job had at its start
     self.reminded, self.issued = 0, False
-    self.held = 0  # turns since the hold point; 0 while the job is not on hold
+    self.held, self.holds = 0, 0  # turns since the hold point (0 while the job is not on hold), and holds so far
+    self.asked = 0  # times an empty register was pointed out
     self.sham: list[str] = []  # [what, kind] when the deliverable is not what its name says: ["text", "docx"]
     self.ledger: dict[str, str] | None = None  # the requirements register the brief asks for, if it asks for one
     self.traced = ""  # what the last mark-up said about it
@@ -907,11 +930,26 @@ class Redline(Desk):
     return "missing", ""
 
   async def tick(self) -> str:
+    return await self.unregistered() + await self.unissued()
+
+  async def unregistered(self) -> str:
+    """Points out a requirements register nobody has written in, twice at most."""
+    if not (REGISTER and GUARD) or self.register.entries or self.versions or self.asked >= len(REGISTER_BY):
+      return ""
+    if self.turns < REGISTER_BY[self.asked]:
+      return ""
+    self.asked += 1
+    await self.session.log(f"turn {self.turns}: the register is still empty, pointed out")
+    return UNREGISTERED.format(turns=self.turns)
+
+  async def unissued(self) -> str:
     """Sees to it that something is issued: two reminders, and then the hold point."""
     if self.issued or self.versions or not self.goal or not ISSUE_BY:
       return ""
     left = self.session.time_left()
-    used = 0.0 if left is None or not self.budget else 1 - left / self.budget
+    minutes = 0.0 if left is None or not self.budget else 1 - left / self.budget
+    tokens = self.tokens / MAX_TOKENS if MAX_TOKENS else 0.0
+    used = max(minutes, tokens)
     hold = self.held > 0 or self.hold_due(used, left)
     if not hold:
       if self.reminded >= len(ISSUE_BY):
@@ -927,26 +965,33 @@ class Redline(Desk):
         return RELEASED.format(path=path)
       return ""
     clock = f"{self.turns} turns in"
-    if self.budget and left is not None:
-      clock = f"{int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
+    if tokens > minutes:
+      clock += f", {tokens:.0%} of the model tokens this job may use spent"
+    elif self.budget and left is not None:
+      clock += f", {int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
     if hold:
-      return await self.hold(f"Turn {self.turns}, {clock}" if "minutes" in clock else clock, path, state)
+      return await self.hold(clock[0].upper() + clock[1:], path, state)
     self.reminded += 1
     await self.session.log(
-        f"turn {self.turns}, {used:.0%} of the time used, and {path} {self.words(state)}: reminder {self.reminded}"
+        f"turn {self.turns}, {minutes:.0%} of the time and {tokens:.0%} of the tokens used, and {path}"
+        f" {self.words(state)}: reminder {self.reminded}"
     )
     how = ""
     if state == "sham":
       how = f"\n[A real file of that kind is written with {self.maker()}, not typed as text.]"
-    if self.reminded == 1 or left is None:
-      return ISSUE_NOW.format(clock=clock, path=path, state=self.words(state)) + how
-    return ISSUE_LATE.format(turns=self.turns, left=int(left // 60), path=path, state=self.words(state)) + how
+    note = ISSUE_NOW if self.reminded == 1 else ISSUE_LATE
+    return note.format(clock=clock, path=path, state=self.words(state)) + how
 
   def hold_due(self, used: float, left: float | None) -> bool:
-    """Whether the hold point is reached: by turns, by the share of the time, or by the few turns that still fit."""
-    if len(HOLD_AT) < 2 or self.held < 0:
+    """Whether the job goes on hold: by turns, by the share of the time, or because few turns still fit.
+
+    A hold that was given up comes back once, for the last few turns.
+    """
+    if len(HOLD_AT) < 2 or self.holds > 1:
       return False
-    if self.turns >= HOLD_AT[0] or used >= HOLD_AT[1]:
+    if not self.holds and (self.turns >= HOLD_AT[0] or used >= HOLD_AT[1]):
+      return True
+    if MAX_TOKENS and MAX_TOKENS - self.tokens < HOLD_PACE * self.prompt_tokens:
       return True
     if left is None or len(self.paces) < 3:
       return False
@@ -956,13 +1001,14 @@ class Redline(Desk):
     """Puts the job on hold, or keeps it there, until its deliverable exists."""
     self.held, chars = self.held + 1, f"{HOLD_CHARS:,}"
     if self.held == 1:
+      self.holds += 1
       await self.session.log(f"turn {self.turns}: hold point, {path} {self.words(state)}")
       how = f" A real file of that kind is written with {self.maker()}, not typed as text." if state == "sham" else ""
       self.order = HOLD.format(clock=clock, path=path, state=self.words(state), how=how, chars=chars)
       return ""
     if self.held > HOLD_TURNS:
       await self.session.log(f"turn {self.turns}: nothing after {HOLD_TURNS} turns on hold, the hold is given up")
-      self.held = -1
+      self.held = 0
       return ""
     return HELD.format(path=path, state=self.words(state), chars=chars)
 
@@ -1266,6 +1312,7 @@ async def solve(session: taskbridge.Session) -> str:
   shorten_clock(session)
   if not (SURVEY or LOOK or REGISTER or REVIEW or GUARD):  # LEDGER works through the register's tools
     return await Plain(session).run()  # the kit's own loop, for comparison
+  base.RETRY_WAITS = WAITS
   redline, plain = Redline(session), Plain(session)
   try:
     return await redline.run()
