@@ -19,7 +19,9 @@ run at once), price ([input, output, cached input], dollars per million tokens),
 holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A model without a key field is one the
 provider serves to callers without an account. Its headers, if any, go with every call; a header whose value is "run"
 gets one value for the whole run, by which some providers find their cache again. Its rename field gives other names
-for request fields the provider does not know.
+for request fields the provider does not know, its add field holds fields that go with every request (say, that only
+hosts which keep nothing may serve it), and its drop field names parts of a streamed answer the agent has no use for.
+Its wait is the first pause, in seconds, when the provider is busy: longer where a refused call counts as one too.
 
 KEEP=<folder> keeps every request and answer there. Only for a job of our own: a practice job must not be written down.
 """
@@ -48,6 +50,18 @@ def size(body):
   text = json.dumps([body.get("messages"), body.get("tools")])
   pictures = re.findall(r'"data:image/[^"]*"', text)
   return (len(text) - sum(map(len, pictures))) // 4 + IMAGE_TOKENS * len(pictures)
+
+
+def without(line, fields):
+  """One line of a streamed answer, less some fields of its deltas."""
+  try:
+    chunk = json.loads(line[5:])
+  except ValueError:
+    return line
+  for choice in chunk.get("choices") or []:
+    for field in fields:
+      (choice.get("delta") or {}).pop(field, None)
+  return b"data: " + json.dumps(chunk).encode() + b"\n"
 
 
 class Meter:
@@ -169,6 +183,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     for old, new in (self.model.get("rename") or {}).items():
       if old in body:
         body[new] = body.pop(old)
+    body.update(self.model.get("add") or {})
     entry = self.meter.turn(size(body))
     conn = None
     try:
@@ -206,10 +221,10 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     """
     url = urllib.parse.urlsplit(self.model["url"].rstrip("/") + "/chat/completions")
     kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-    headers = {"Content-Type": "application/json", **self.headers_out}
+    headers = {"Content-Type": "application/json", "User-Agent": "redline", **self.headers_out}
     if self.key:
       headers["Authorization"] = f"Bearer {self.key}"
-    began, wait = time.monotonic(), 5
+    began, wait = time.monotonic(), float(self.model.get("wait") or 5)
     while True:
       conn = kind(url.netloc, timeout=600)
       self.meter.add(sent=1)
@@ -241,15 +256,17 @@ class Gateway(http.server.BaseHTTPRequestHandler):
       self.meter.add(busy_answers=1)
       self.note(f"the provider is busy ({answer.status if answer is not None else 'no answer'}): again in {pause:.0f} s")
       time.sleep(pause)
-      wait = min(wait * 2, 60)
+      wait = max(wait, min(wait * 2, 60))
 
   def stream(self, entry, answer):
     self.send_response(200)
     self.send_header("Content-Type", answer.headers.get("Content-Type") or "text/event-stream")
     self.send_header("Transfer-Encoding", "chunked")
     self.end_headers()
-    usage, kept = {}, []
+    usage, kept, drop = {}, [], self.model.get("drop") or []
     for line in answer:
+      if drop and line.startswith(b"data: {"):
+        line = without(line, drop)
       if self.keep:
         kept.append(line)
       self.wfile.write(f"{len(line):x}\r\n".encode() + line + b"\r\n")
