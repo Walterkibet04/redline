@@ -47,6 +47,11 @@ A further set of rules comes from watching runs fail, and is about issuing the w
   reply is stated up front.
 - **Trim once, not every turn.** When the conversation nears the model's limit, old tool results are cut in one
   step down to a low-water mark, so that fewer turns pay for re-reading the whole prompt.
+- **A stop of its own.** The competition allows a job 100 million model tokens, cached input included. The harness
+  keeps count, the second engineer's calls with it. At 72 million it starts no further review and says under every
+  turn how many more fit; at 90 million it closes the job on the best version. Should the endpoint refuse further
+  calls before that, the job is closed on the best version too, or on later work if the checks find it better, with a
+  covering note that matches the files.
 
 Two of these did nothing measurable for the small models I could run: the note on cut-off calls and the one-step
 trimming. They stay because the argument for them holds at a hosted model's limits; the write-up gives the numbers.
@@ -55,7 +60,8 @@ Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `LEDGER`, `GU
 the trimming; set to `0` to turn it off), so each can be measured on its own. `LEDGER` reports through the register's
 tools and is off when `REGISTER` is. With `SURVEY`, `LOOK`, `REGISTER`, `REVIEW` and `GUARD` off, the harness is the
 kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never), `MAX_ROUNDS`
-how often work can be sent back, and `EFFORT_PLAN` the thinking effort by phase of the job.
+how often work can be sent back, `MAX_TOKENS` the stop (`0` for none), and `EFFORT_PLAN` the thinking effort by phase
+of the job.
 
 ## Files
 
@@ -109,6 +115,9 @@ At four to five tokens a second a job gets two or three hours instead of six and
 model would have, so the scores sit near zero in every configuration. What the runs are for is the comparison:
 the same model, the same job, with and without each routine.
 
+A hosted model can take the local one's place: `ci/gateway.py` then stands between the job and the provider, keeps to
+the provider's limits, and stops a run at its budget. Only providers that keep nothing they are sent qualify.
+
 One run counts per job and arm. A run that did not reach the end of the agent's time (a full disk, a failed image
 build, a lost machine) was started again, and the first run that did reach the end is the one counted.
 Two of the twelve jobs with application servers never fit on a free machine's disk in either arm, and for a third
@@ -124,13 +133,24 @@ Runs that handed in a deliverable at all, out of the runs made:
 | Gemma 4 26B, the twelve design jobs, two runs each | 9 of 24 | 19 of 23 |
 | gpt-oss 20B, the same twelve | 0 of 12 | 6 of 12 |
 | Gemma 4 26B, the five judged jobs without application servers | 0 of 5 | 4 of 5 |
-| Gemma 4 26B, the jobs with application servers that reached the end | 1 of 10 | 7 of 9 |
+| Gemma 4 26B, the jobs with application servers that reached the end | 1 of 10 | 8 of 10 |
 
-The judged jobs were graded by the same small model, which is a weak and slow judge: it gave four of Redline's
-deliverables between 0.07 and 0.16 and two a zero. It could not grade six of the twelve deliverables handed in on
-these jobs: it timed out on three, and for three the grading request was larger than its context. Two of Redline's
-eleven were plain text saved under a Word file's name; the rule on file kinds above was added for that, after
-these runs.
+The judged jobs were graded by the same small model, which is a weak and slow judge: it gave four of Redline's twelve
+deliverables between 0.07 and 0.16 and two a zero, and could not grade the other six, because it ran out of time or the
+grading request was larger than its context. Two of the twelve were plain text saved under a Word file's name; the rule
+on file kinds above was added for that. In three reruns it had to act once: refused, the model wrote a real Word file.
+
+The register look-up, on the twelve jobs that ask for a register, one run each with it and without it (Gemma 4 26B):
+
+| | Without | With |
+|---|---|---|
+| Handed in a deliverable | 8 of 12 | 11 of 12 |
+| Rows in the registers handed in | 3 | 49 |
+| Scored above zero | 0 | 1 |
+
+Most of the 49 rows are one run's: its first register had one row, the look-up named 22 requirements that were noted
+and left out, and the next version had 32. The other gain, the three more jobs handed in, is within what single runs
+can differ by.
 
 The two models fail in opposite ways. gpt-oss hands the job back in its first turn, and what helps is refusing an
 answer while the deliverable is missing. Gemma does not hand the job back but runs out of time with nothing
@@ -139,7 +159,7 @@ these jobs, what each routine is for, and what could not be measured without a b
 
 ## The artifacts folder
 
-`artifacts/` holds what Redline delivered on 16 practice jobs with Gemma 4 26B (3-bit quantisation, on a CPU,
+`artifacts/` holds what Redline delivered on 17 practice jobs with Gemma 4 26B (3-bit quantisation, on a CPU,
 two to three hours a job, and the same model as judge where a job needs one). `submission.yaml` names the
 competition's model, which I had no key to run; that is why the kit's review of the folder notes that the harness
 changed after the artifacts were made. `.github/workflows/artifacts.yml` fills the folder from the runs listed in

@@ -88,6 +88,11 @@ PRICES = {
     "llama-4-maverick": (0.35, 1.15, 0.35),
 }
 MAX_COST = float(os.environ.get("MAX_COST", "0"))  # dollars per task; 0 means no limit
+# Model tokens one job may use: input and output together, input served from a cache included. The competition's own
+# limit is 100 million a job. This one comes first, so the job is closed properly, with room for the closing calls and
+# for calls that broke off before their usage was reported. 0 means no limit.
+MAX_TOKENS = float(os.environ.get("MAX_TOKENS", "90e6"))
+TOKENS_LATE = 0.8  # of MAX_TOKENS: from here on no review starts, and every turn says how many more there can be
 
 SYSTEM = """You are the engineer responsible for one job, working in a Linux container with no internet access. Your \
 tools act inside it; bash starts in {workdir}.{mcp}
@@ -371,9 +376,28 @@ class Desk(Plain):
     self.recent: list[str] = []  # the last few calls and what they returned, to notice a loop
     self.returns: list[str] = []  # what the last few calls returned, whatever was asked
     self.cut_run = 0  # tool calls in a row that were cut off at the output limit
-    self.spent = 0.0
+    self.spent, self.tokens = 0.0, 0.0
     if LOOK:
       self.tools.append(LOOK_TOOL)
+
+  async def record(self, reply: base.Reply) -> None:
+    await super().record(reply)
+    usage = reply.usage
+    if usage is None:  # an endpoint that reports nothing: the conversation's own size has to do
+      self.tokens += self.prompt_tokens
+    else:  # some endpoints leave the thinking out of the output and count it in the total only
+      parts = (usage.prompt_tokens or 0) + (usage.completion_tokens or 0)
+      self.tokens += max(parts, getattr(usage, "total_tokens", 0) or 0)
+
+  def tokens_late(self) -> bool:
+    return bool(MAX_TOKENS) and self.tokens >= TOKENS_LATE * MAX_TOKENS
+
+  def turns_left(self) -> str:
+    """Said under every turn's results once the job's model tokens are running out."""
+    if not self.tokens_late():
+      return ""
+    turns = max(0, int((MAX_TOKENS - self.tokens) // max(self.prompt_tokens, 1)))
+    return f"\n[about {turns} more turns fit in what this job may use: finish within them, the deliverable first]"
 
   async def report(self, reply: base.Reply) -> None:
     usage = reply.usage
@@ -577,6 +601,9 @@ class Desk(Plain):
       if MAX_COST and self.spent >= MAX_COST:
         await self.session.log(f"spent ${self.spent:.2f}, the limit for one task")
         return None
+      if MAX_TOKENS and self.tokens >= MAX_TOKENS:
+        await self.session.log(f"{self.tokens / 1e6:.1f} million model tokens used, the limit for one job")
+        return None
       self.pace()
       try:
         reply = await self.complete(head=head, reserve=max(self.finish_margin, until))
@@ -624,7 +651,7 @@ class Desk(Plain):
       left = self.session.time_left()
       if left is not None:
         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
-      self.messages[-1]["content"] += await self.tick()
+      self.messages[-1]["content"] += await self.tick() + self.turns_left()
       self.show_pictures()
       if self.prompt_tokens > self.compact_at():
         await self.compact()
@@ -774,7 +801,8 @@ class Redline(Desk):
     for turn in range(MAX_ROUNDS + 1):
       answer = await self.insist(await self.work())
       if answer is None:
-        return await self.close("Time is almost up.")
+        out = MAX_TOKENS and self.tokens >= MAX_TOKENS
+        return await self.close("This job has used all it may." if out else "Time is almost up.")
       session.final_message = answer or session.final_message
       marks, sheet = await self.mark_up(answer, last=turn == MAX_ROUNDS)
       await self.keep(marks, turn, answer)
@@ -999,13 +1027,19 @@ class Redline(Desk):
       sheet.append(traced)
     self.traced = traced
     left = self.session.time_left()
-    if REVIEW and not last and (left is None or left > self.finish_margin + 2 * MIN_ROUND_SEC):
+    late = self.tokens_late() or (left is not None and left <= self.finish_margin + 2 * MIN_ROUND_SEC)
+    if REVIEW and not last and not late:
       await self.stash("before-review")
       reviewer = Reviewer(self.session)
-      findings = await reviewer.review(
-          self.session.instruction, self.register, "\n".join(files), answer, handed_in=bool(self.ledger)
-      )
-      self.spent += reviewer.spent
+      reviewer.tokens = self.tokens  # one count for the job, whoever is at the desk
+      try:
+        findings = await reviewer.review(
+            self.session.instruction, self.register, "\n".join(files), answer, handed_in=bool(self.ledger)
+        )
+      except Exception as exc:  # pylint: disable=broad-exception-caught
+        await self.session.log(f"the review broke off ({type(exc).__name__}: {str(exc)[:200]}): the work stands without it")
+        findings = []
+      self.spent, self.tokens = self.spent + reviewer.spent, reviewer.tokens
       await self.unstash("before-review")  # the reviewer changes nothing, whatever it did
       must = sum(f["severity"].lower() == "must" for f in findings)
       await self.session.log(f"review: {len(findings)} findings, {must} of them must be fixed")
@@ -1054,11 +1088,22 @@ class Redline(Desk):
   async def keep(self, marks: tuple[int, int, int], turn: int, answer: str) -> None:
     await self.stash(f"round-{turn}")
     self.versions.append((marks, turn, answer))
-    await self.session.log(f"round {turn}: hard {marks[0]}, format {marks[1]}, review {marks[2]}, spent ${self.spent:.2f}")
+    await self.session.log(
+        f"round {turn}: hard {marks[0]}, format {marks[1]}, review {marks[2]}, spent ${self.spent:.2f},"
+        f" {self.tokens / 1e6:.1f}M tokens"
+    )
+
+  def best(self) -> tuple[tuple[int, int, int], int, str]:
+    """The version with the fewest marks, the latest one among equals."""
+    return min(self.versions, key=lambda v: (v[0][0], v[0][1], -v[1]))
+
+  def failing(self) -> tuple[int, int]:
+    """How many hard and format checks did not hold when they last ran."""
+    return len(self.register.failing("hard")), len(self.register.failing("format"))
 
   async def issue(self) -> str:
-    """Issues the version with the fewest marks, the latest one among equals."""
-    marks, turn, answer = min(self.versions, key=lambda v: (v[0][0], v[0][1], -v[1]))
+    """Issues the best version."""
+    _, turn, answer = self.best()
     if turn != self.versions[-1][1]:
       await self.unstash(f"round-{turn}")
       await self.session.log(f"round {turn} is issued: later rounds broke something")
@@ -1066,17 +1111,28 @@ class Redline(Desk):
     return answer
 
   async def close(self, why: str) -> str:
-    """Ends the job when time or money runs out, on the best version there is."""
+    """Ends the job when time, tokens or money run out, on the best version there is."""
     text = await self.finish(why)
     if self.versions and REGISTER and self.register.entries:
       await self.run_checks()
-      now = (len(self.register.failing("hard")), len(self.register.failing("format")))
-      best = min(self.versions, key=lambda v: (v[0][0], v[0][1], -v[1]))
-      if best[0][:2] < now:
+      best = self.best()
+      if best[0][:2] < self.failing():
         await self.unstash(f"round-{best[1]}")
         await self.session.log(f"round {best[1]} is issued: the last changes broke something")
         return best[2]
     return text or await self.handover()
+
+  async def shut(self) -> str:
+    """Ends a job whose model answers no more: the best version with its note, or better work since, with the facts."""
+    if not self.versions:
+      return await self.handover()
+    marks, turn, answer = self.best()
+    if REGISTER and self.register.entries:
+      await self.run_checks()
+      if self.failing() < marks[:2]:
+        return await self.handover()
+    await self.unstash(f"round-{turn}")
+    return answer
 
   async def handover(self) -> str:
     """A covering note of facts, for a job that ends before the engineer has written one.
@@ -1139,12 +1195,20 @@ async def solve(session: taskbridge.Session) -> str:
   shorten_clock(session)
   if not (SURVEY or LOOK or REGISTER or REVIEW or GUARD):  # LEDGER works through the register's tools
     return await Plain(session).run()  # the kit's own loop, for comparison
+  redline, plain = Redline(session), Plain(session)
   try:
-    return await Redline(session).run()
+    return await redline.run()
   except Exception as exc:  # pylint: disable=broad-exception-caught
     # Whatever went wrong in the extras, the job still has to be delivered: go on with the plain loop.
     await session.log(f"redline stopped ({type(exc).__name__}: {str(exc)[:300]}); going on with the plain loop")
     left = session.time_left()
     if left is not None and left < 120:
       return session.final_message
-    return await Plain(session).run()
+    try:
+      return await plain.run()
+    except Exception as again:  # pylint: disable=broad-exception-caught
+      if plain.turns or not redline.turns or (await redline.standing())[0] != "ok":
+        raise
+      # The endpoint answers no more, for either loop, and there is work in the folder: close the job on it.
+      await session.log(f"the model answers no more ({type(again).__name__}): closing on what is there")
+      return await redline.shut()
