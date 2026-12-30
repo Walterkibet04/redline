@@ -13,10 +13,13 @@ process. On the way through, the gateway
     MODEL_API_KEY=<key for clients> PROVIDER_KEY=<its own key> python3 ci/gateway.py <cell.json> [port] [usage.json]
 
 The cell's model gives: alias, slug, url, rpm and tpm (for all cells of this model together), limit (how many of them
-run at once), price ([input, output, cached input], dollars per million tokens) and budget (dollars per run). Its key
-field names the repository secret that holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A
-model without a key field is one the provider serves to callers without an account. Its headers, if any, go with every
-call: some providers find their cache again by one.
+run at once), price ([input, output, cached input], dollars per million tokens), budget (dollars per run) and calls
+(how many the provider gets from one run, repeated ones included). Its key field names the repository secret that
+holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A model without a key field is one the
+provider serves to callers without an account. Its headers, if any, go with every call: some providers find their
+cache again by one.
+
+KEEP=<folder> keeps every request and answer there. Only for a job of our own: a practice job must not be written down.
 """
 
 import collections
@@ -52,9 +55,10 @@ class Meter:
     self.rpm = max(1, int(model.get("rpm", 1000)) // share)
     self.tpm = int(model.get("tpm", 10**9)) // share
     self.price, self.budget = model.get("price") or [0, 0, 0], float(model.get("budget") or 0)
+    self.calls = int(model.get("calls") or 0)
     self.path, self.lock, self.window = pathlib.Path(path), threading.Lock(), collections.deque()
     self.totals = {"calls": 0, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "cost": 0.0,
-                   "waited_seconds": 0, "busy_answers": 0, "broken_off": 0, "refused": 0}
+                   "waited_seconds": 0, "busy_answers": 0, "broken_off": 0, "refused": 0, "sent": 0}
     self.save()
 
   def save(self):
@@ -67,7 +71,7 @@ class Meter:
       self.save()
 
   def spent(self):
-    return bool(self.budget) and self.totals["cost"] >= self.budget
+    return bool(self.budget and self.totals["cost"] >= self.budget or self.calls and self.totals["sent"] >= self.calls)
 
   def turn(self, tokens):
     """Waits until a call of about `tokens` fits the last minute, and books it."""
@@ -98,7 +102,7 @@ class Meter:
 
 class Gateway(http.server.BaseHTTPRequestHandler):
   protocol_version = "HTTP/1.1"
-  model, meter, key, client_key = {}, None, "", ""
+  model, meter, key, client_key, keep = {}, None, "", "", ""
 
   def log_message(self, *args):
     pass
@@ -116,6 +120,11 @@ class Gateway(http.server.BaseHTTPRequestHandler):
 
   def refuse(self, status, message):
     self.reply(status, {"error": {"message": message, "code": status}})
+
+  def store(self, kind, data):
+    """Keeps a request or an answer of the call now on its way, when the run asks for that."""
+    if self.keep:
+      pathlib.Path(self.keep, f"{self.meter.totals['sent']:03d}.{kind}").write_bytes(data)
 
   def allowed(self):
     given = self.headers.get("Authorization") or ""
@@ -156,6 +165,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         self.stream(entry, answer)
         return
       data = answer.read()
+      self.store("answer.json", data)
       if answer.status == 200:
         self.done(entry, json.loads(data).get("usage") or {})
       else:
@@ -182,6 +192,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     began, wait = time.monotonic(), 5
     while True:
       conn = kind(url.netloc, timeout=600)
+      self.meter.add(sent=1)
+      self.store("request.json", body)
       try:
         conn.request("POST", url.path, body, headers)
         answer = conn.getresponse()
@@ -192,7 +204,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         return conn, answer
       asked = (answer.headers.get("Retry-After") or "") if answer is not None else ""
       pause = float(asked) if re.fullmatch(r"\d+(\.\d+)?", asked) else wait  # hours or days: no wait helps this run
-      if time.monotonic() - began + pause > PATIENCE:
+      if time.monotonic() - began + pause > PATIENCE or self.meter.spent():
         if answer is None:
           raise ConnectionError("the provider cannot be reached")
         return conn, answer
@@ -209,8 +221,10 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     self.send_header("Content-Type", answer.headers.get("Content-Type") or "text/event-stream")
     self.send_header("Transfer-Encoding", "chunked")
     self.end_headers()
-    usage = {}
+    usage, kept = {}, []
     for line in answer:
+      if self.keep:
+        kept.append(line)
       self.wfile.write(f"{len(line):x}\r\n".encode() + line + b"\r\n")
       if line == b"\n" or line == b"\r\n":
         self.wfile.flush()
@@ -221,6 +235,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
           pass
     self.wfile.write(b"0\r\n\r\n")
     self.wfile.flush()
+    self.store("answer.txt", b"".join(kept))
     self.done(entry, usage)
 
   def done(self, entry, usage):
@@ -240,6 +255,7 @@ def main():
   Gateway.model, Gateway.meter = model, Meter(model, path)
   Gateway.key = os.environ.pop("PROVIDER_KEY", "") if model.get("key") else ""
   Gateway.client_key = os.environ["MODEL_API_KEY"]
+  Gateway.keep = os.environ.get("KEEP", "")
   server = http.server.ThreadingHTTPServer(("0.0.0.0", port), Gateway)
   server.daemon_threads = True
   print(f"gateway up for {model['alias']}: {Gateway.meter.rpm} calls and {Gateway.meter.tpm} tokens a minute", flush=True)
