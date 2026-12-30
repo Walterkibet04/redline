@@ -1,0 +1,50 @@
+name: google
+
+# Tries the entry on one of Google's own models, on the free plan of the Gemini API: a small job of my own, or the
+# competition kit's own check of the entry. No task data.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What to try"
+        type: choice
+        options: [job, check]
+      model:
+        description: "The model"
+        type: choice
+        options: [gemini-4-hydrogen, gemini-helium, gemini-3.8-flash]
+      calls:
+        description: "Calls at most (the free plan has twenty a day per model)"
+        default: "18"
+      minutes:
+        description: "Minutes for the job"
+        default: "45"
+      switches:
+        description: "Switches of the entry, e.g. REASONING_EFFORT=xhigh MAX_ROUNDS=1"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    name: ${{ inputs.what }}, ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run
+        env:
+          PROVIDER_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WHAT: ${{ inputs.what }}
+          MODEL: ${{ inputs.model }}
+          CALLS: ${{ inputs.calls }}
+          MINUTES: ${{ inputs.minutes }}
+          SWITCHES: ${{ inputs.switches }}
+        run: bash ci/google.sh "$WHAT" "$MODEL" "$CALLS" "$MINUTES" "$SWITCHES"
+      - name: Send the results back
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: '[ -f /mnt/cell.json ] && bash ci/send.sh /mnt/cell.json || true'
