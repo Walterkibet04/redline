@@ -70,6 +70,8 @@ if os.environ.get("ROWS"):  # a job that also hands in a requirements register, 
     ENGINEER.insert(2, write([r.replace('"', '""') if '"' in r else r for r in WRONG]))
   if os.environ["ROWS"] not in ("none", "left"):
     ENGINEER.insert(6, write(RIGHT))
+# USAGE=<n>: every call reports a conversation of n tokens. REFUSE=<n>: from the nth call on, the endpoint refuses.
+USAGE, REFUSE = int(os.environ.get("USAGE") or 0), int(os.environ.get("REFUSE") or 0)
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
 RUNAWAY = {"think": "Let me consider every requirement at length. " * 40, "finish": "length"}
 REVIEWER = [
@@ -93,6 +95,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
     messages = body["messages"]
     state["calls"] += 1
+    if REFUSE and state["calls"] >= REFUSE:
+      print(f"  model call {state['calls']}: refused", file=sys.stderr)
+      said = b'{"error": {"message": "the limit for this key is reached", "code": 403}}'
+      self.send_response(403)
+      self.send_header("Content-Type", "application/json")
+      self.send_header("Content-Length", str(len(said)))
+      self.end_headers()
+      self.wfile.write(said)
+      return
     system = messages[0]["content"] if isinstance(messages[0]["content"], str) else messages[0]["content"][0]["text"]
     done = sum(m["role"] == "assistant" for m in messages)
     has_image = any(isinstance(m.get("content"), list) and any(p.get("type") == "image_url" for p in m["content"])
@@ -150,7 +161,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
              "function": {"name": name, "arguments": json.dumps(args)}}]}))
       send(chunk({}, "tool_calls"))
     send({"id": "x", "object": "chat.completion.chunk", "choices": [],
-          "usage": {"prompt_tokens": sum(len(json.dumps(m)) for m in messages) // 4, "completion_tokens": 50,
+          "usage": {"prompt_tokens": USAGE or sum(len(json.dumps(m)) for m in messages) // 4, "completion_tokens": 50,
                     "total_tokens": 0}})
     send("[DONE]")
     self.wfile.write(b"0\r\n\r\n")
