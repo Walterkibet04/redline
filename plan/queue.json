@@ -560,6 +560,32 @@
    "minutes": 170,
    "publish": true,
    "ref": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "name": "u",
+   "tasks": [
+    "data-center-site-model",
+    "data-hall-mep-routing",
+    "data-hall-mep-routing-offset",
+    "frame-extension-method",
+    "mv-conveyance-study",
+    "data-hall-device-takeoff",
+    "division-26-specifications",
+    "heat-rejection-life-cycle-cost",
+    "cooling-water-flush-plan",
+    "wind-diaphragm-shear",
+    "seismic-diaphragm-shear",
+    "roof-deck-design"
+   ],
+   "models": [
+    "gemma"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 180,
+   "publish": true,
+   "ref": "809864534cce5168940034de1996197c1f28bfcf"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
