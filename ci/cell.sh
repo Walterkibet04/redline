@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs one cell of the test plan on this machine: one practice job, one local open-weight model, one set of
-# switches. Everything the run writes goes to /mnt/run, which ci/send.sh seals before it leaves the machine.
+# Runs one cell of the test plan on this machine: one practice job, one open-weight model (run here, or a hosted
+# one behind a gateway), one set of switches. Everything the run writes goes to /mnt/run, which ci/send.sh seals before it leaves the machine.
 #
 # This log is public and the practice jobs are not, so nothing a job contains may be printed here: the run's
 # own output goes to files, and only times, sizes and scores are echoed.
@@ -53,13 +53,17 @@ if [ "$(get model.kind)" = express ]; then
   step "model: $(get model.alias), through Vertex AI in express mode"
   bash ci/express.sh "$(get model.alias)"
   model_log=/mnt/proxy/proxy.log; answered='POST /v1/chat/completions'
+elif [ "$(get model.kind)" = hosted ]; then
+  step "model: $(get model.slug), hosted, through a gateway on this machine"
+  REASONING_EFFORT=$(get model.env.REASONING_EFFORT) bash ci/hosted.sh "$cell"
+  model_log=/mnt/proxy/proxy.log; answered='POST /v1/chat/completions'
 else
   step "model: $(get model.alias) ($(get model.file)), on this machine"
   MODEL_ALIAS=$(get model.alias) LLAMA_ARGS=$(get model.args) \
     bash ci/llama.sh "$(get model.repo)" "$(get model.file)" "$(get model.ctx)" "$(get model.mmproj)"
   model_log=/mnt/llama/server.log; answered='prompt eval time'
 fi
-unset VERTEX_API_KEY
+unset VERTEX_API_KEY BASETEN_API_KEY
 cp /dev/null "$run/model.log"
 
 step "task: $task"
@@ -88,6 +92,7 @@ code=0
 kill "$beat" 2> /dev/null || true
 pkill -f "sleep 300" 2> /dev/null || true
 cp "$model_log" "$run/model.log"
+[ -f /mnt/proxy/usage.json ] && cp /mnt/proxy/usage.json "$run/usage.json"
 grep -c "$answered" "$model_log" > "$run/model-calls" || true
 echo "$code" > "$run/exit-code"
 step "the evaluation ended with code $code"

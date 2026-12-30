@@ -29,7 +29,7 @@ push() {  # <folder> <ref>: the folder becomes one commit with no parent
 }
 
 # No key of ours may leave with the run.
-for secret in "${HF_TOKEN:-}" "${GH_TOKEN:-}" "${VERTEX_API_KEY:-}"; do
+for secret in "${HF_TOKEN:-}" "${GH_TOKEN:-}" "${VERTEX_API_KEY:-}" "${BASETEN_API_KEY:-}"; do
   if [ -n "$secret" ] && grep -rlF -- "$secret" "$run" > /dev/null 2>&1; then
     echo "a key was found in the run folder; the log is not sent"
     rm -rf "$run/eval" "$run"/*.log

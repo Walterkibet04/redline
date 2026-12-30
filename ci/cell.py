@@ -57,6 +57,7 @@ def summary(cell, run):
     results = {}
   started = int((run / "started").read_text()) if (run / "started").exists() else None
   calls = int((run / "model-calls").read_text().strip() or 0) if (run / "model-calls").exists() else None
+  used = load(run / "usage.json") if (run / "usage.json").exists() else None  # a hosted model: what the gateway counted
   meta = next(pathlib.Path("/mnt/ple/.cache").rglob("task.toml.metadata"), None) if os.path.isdir("/mnt/ple") else None
   summed = {
       "id": cell["id"],
@@ -78,6 +79,7 @@ def summary(cell, run):
       "tokens": row.get("tokens"),
       "judge_model": results.get("judge_model"),
       "model_calls": calls,
+      "used": used,
       "wall_minutes": round((time.time() - started) / 60, 1) if started else None,
       "commit": out(["git", "rev-parse", "HEAD"]),
       "kit": out(["git", "rev-parse", "HEAD"], "/mnt/kit"),
