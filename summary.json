@@ -1,0 +1,22 @@
+{
+  "id": "own.job.gemini-3.8-flash.8",
+  "task": "own-job",
+  "model": "gemini-3.8-flash",
+  "switches": "",
+  "result": "2 of 4 checks pass",
+  "used": {
+    "calls": 7,
+    "prompt_tokens": 24657,
+    "cached_tokens": 0,
+    "completion_tokens": 1573,
+    "cost": 0.0,
+    "waited_seconds": 0,
+    "busy_answers": 13,
+    "broken_off": 0,
+    "refused": 2,
+    "sent": 20
+  },
+  "wall_minutes": 26.9,
+  "commit": "20dfe097e129468a23b87bc3cd2f22fe34a57ff8",
+  "attempt": 1
+}
