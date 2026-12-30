@@ -63,11 +63,18 @@ LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
 # When the first complete deliverable is due: after this many model turns or this share of the time, whichever comes
-# first, and again at the second pair. "0" switches the reminders off.
+# first, and again at the second pair. "0" switches the reminders off, and the hold point with them.
 ISSUE_BY = [
     (int(a), float(b))
-    for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "60,0.35;120,0.6").split(";") if "," in part)
+    for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "60,0.35;90,0.5").split(";") if "," in part)
 ]
+# The hold point, for a job that reads on through both reminders: from here until the deliverable exists the results of
+# its calls are cut short. It also comes when no more than HOLD_PACE turns fit in the time left at the pace of the last
+# few. "0" switches it off.
+HOLD_AT = [float(n) for n in os.environ.get("HOLD_AT", "120,0.6").split(",")] if ISSUE_BY else [0.0]
+HOLD_PACE = 5
+HOLD_CHARS = 1_500
+HOLD_TURNS = 25  # at most, so that a brief read wrongly never blocks a job
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
 REVIEW_SHARE = 0.25  # of the time left, at most, for one review
 MIN_ROUND_SEC = 420  # no new round starts with less time than this before the wrap-up
@@ -199,8 +206,27 @@ go on improving it in place. A job that ends before its deliverable exists score
 it is worth.]"""
 
 ISSUE_LATE = """
-[{left} minutes left, and {path} {state}. Stop the analysis here. Next steps, in this order: write it complete and \
-valid, open it again as the checker will, and only then go back to refining.]"""
+[{turns} turns in, {left} minutes left, and {path} {state}. Stop the analysis here. Next steps, in this order: \
+write it complete and valid, open it again as the checker will, and only then go back to refining. The job goes on \
+hold if it is not there soon.]"""
+
+HOLD = """Hold point. {clock}, and {path} {state}. A job that ends like this scores zero, whatever the working \
+behind it is worth, so reading and analysis stop here. With your next call write every file the brief asks for: \
+complete in format (each sheet, column, key and section), with the best numbers you have. Where a number is still \
+missing, put your best estimate and list it as open.{how} Until the file is there, what your calls return is cut to \
+{chars} characters; after that it comes in full again, and you improve the file in place."""
+
+HELD = """
+[on hold: {path} {state}. Write it now; what calls return is cut to {chars} characters until it is there.]"""
+
+RELEASED = """
+[{path} is there: the hold is lifted, and what your calls return comes in full again. Open it once as the checker \
+will, then go on improving it in place.]"""
+
+UNISSUED = """
+
+Where the job stands, as the harness sees it: {turns} turns in, {path} {state}. A first complete version of it comes \
+before any more reading or analysis."""
 
 HANDOVER = """No closing summary was written before the job ended. What stands, as the harness recorded it:
 {facts}"""
@@ -342,6 +368,7 @@ class Plain(base.Agent):
     if REQUEST_EXTRA:
       self.effort = {**self.effort, "extra_body": REQUEST_EXTRA}
     self.turns, self.clock, self.label = 0, time.monotonic(), "turn"
+    self.paces: list[float] = []  # seconds the last few turns took, tools included
 
   async def report(self, reply: base.Reply) -> None:
     await super().report(reply)
@@ -354,7 +381,7 @@ class Plain(base.Agent):
         f" thought {len(reply.reasoning or '')} chars, said {len(reply.text or '')} chars,"
         f" calls {[c.get('name') for c in reply.calls.values()]}" + (f" | {said}" if said else "")
     )
-    self.clock = now
+    self.paces, self.clock = (self.paces + [now - self.clock])[-5:], now
 
   async def run_tool(self, name: str, args: dict[str, Any]) -> str:
     result = await super().run_tool(name, args)
@@ -373,6 +400,7 @@ class Desk(Plain):
     self.pictures: list[dict[str, Any]] = []  # waiting to be shown after the tool results
     self.sees = LOOK and SEES
     self.marked, self.ceiling, self.usual = False, None, dict(self.effort)
+    self.order = ""  # said to the model on its own, after the tool results
     self.recent: list[str] = []  # the last few calls and what they returned, to notice a loop
     self.returns: list[str] = []  # what the last few calls returned, whatever was asked
     self.cut_run = 0  # tool calls in a row that were cut off at the output limit
@@ -653,6 +681,9 @@ class Desk(Plain):
         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
       self.messages[-1]["content"] += await self.tick() + self.turns_left()
       self.show_pictures()
+      if self.order:
+        self.messages.append({"role": "user", "content": self.order})
+        self.order, self.marked = "", True
       if self.prompt_tokens > self.compact_at():
         await self.compact()
 
@@ -744,6 +775,7 @@ class Redline(Desk):
     self.goal: list[dict[str, str]] = []  # the files the brief names as deliverables, best evidence first
     self.budget: float | None = None  # seconds the job had at its start
     self.reminded, self.issued = 0, False
+    self.held = 0  # turns since the hold point; 0 while the job is not on hold
     self.sham: list[str] = []  # [what, kind] when the deliverable is not what its name says: ["text", "docx"]
     self.ledger: dict[str, str] | None = None  # the requirements register the brief asks for, if it asks for one
     self.traced = ""  # what the last mark-up said about it
@@ -875,18 +907,30 @@ class Redline(Desk):
     return "missing", ""
 
   async def tick(self) -> str:
-    """Reminds the engineer, twice at most, that nothing has been issued yet."""
-    if self.issued or self.versions or self.reminded >= len(ISSUE_BY) or not self.goal:
+    """Sees to it that something is issued: two reminders, and then the hold point."""
+    if self.issued or self.versions or not self.goal or not ISSUE_BY:
       return ""
-    turns, share = ISSUE_BY[self.reminded]
     left = self.session.time_left()
     used = 0.0 if left is None or not self.budget else 1 - left / self.budget
-    if self.turns < turns and used < share:
-      return ""
+    hold = self.held > 0 or self.hold_due(used, left)
+    if not hold:
+      if self.reminded >= len(ISSUE_BY):
+        return ""
+      turns, share = ISSUE_BY[self.reminded]
+      if self.turns < turns and used < share:
+        return ""
     state, path = await self.standing()
     if state == "ok" or not path:
-      self.issued = True
+      self.issued, held, self.held = True, self.held, 0
+      if held > 0:
+        await self.session.log(f"turn {self.turns}: {path} is there, the hold is lifted after {held} turns")
+        return RELEASED.format(path=path)
       return ""
+    clock = f"{self.turns} turns in"
+    if self.budget and left is not None:
+      clock = f"{int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
+    if hold:
+      return await self.hold(f"Turn {self.turns}, {clock}" if "minutes" in clock else clock, path, state)
     self.reminded += 1
     await self.session.log(
         f"turn {self.turns}, {used:.0%} of the time used, and {path} {self.words(state)}: reminder {self.reminded}"
@@ -895,11 +939,32 @@ class Redline(Desk):
     if state == "sham":
       how = f"\n[A real file of that kind is written with {self.maker()}, not typed as text.]"
     if self.reminded == 1 or left is None:
-      clock = f"{self.turns} turns in"
-      if self.budget and left is not None:
-        clock = f"{int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
       return ISSUE_NOW.format(clock=clock, path=path, state=self.words(state)) + how
-    return ISSUE_LATE.format(left=int(left // 60), path=path, state=self.words(state)) + how
+    return ISSUE_LATE.format(turns=self.turns, left=int(left // 60), path=path, state=self.words(state)) + how
+
+  def hold_due(self, used: float, left: float | None) -> bool:
+    """Whether the hold point is reached: by turns, by the share of the time, or by the few turns that still fit."""
+    if len(HOLD_AT) < 2 or self.held < 0:
+      return False
+    if self.turns >= HOLD_AT[0] or used >= HOLD_AT[1]:
+      return True
+    if left is None or len(self.paces) < 3:
+      return False
+    return left - self.finish_margin < HOLD_PACE * sum(self.paces) / len(self.paces)
+
+  async def hold(self, clock: str, path: str, state: str) -> str:
+    """Puts the job on hold, or keeps it there, until its deliverable exists."""
+    self.held, chars = self.held + 1, f"{HOLD_CHARS:,}"
+    if self.held == 1:
+      await self.session.log(f"turn {self.turns}: hold point, {path} {self.words(state)}")
+      how = f" A real file of that kind is written with {self.maker()}, not typed as text." if state == "sham" else ""
+      self.order = HOLD.format(clock=clock, path=path, state=self.words(state), how=how, chars=chars)
+      return ""
+    if self.held > HOLD_TURNS:
+      await self.session.log(f"turn {self.turns}: nothing after {HOLD_TURNS} turns on hold, the hold is given up")
+      self.held = -1
+      return ""
+    return HELD.format(path=path, state=self.words(state), chars=chars)
 
   def roots(self) -> list[str]:
     """The folders worth surveying: the working directory and any the brief names."""
@@ -924,7 +989,8 @@ class Redline(Desk):
     if name == "run_checks" and REGISTER:
       checked, traced = await self.run_checks(), await self.trace()
       return f"{checked}\n\n{traced}" if traced else checked
-    return await super().run_tool(name, args)  # with the note on repeated calls
+    result = await super().run_tool(name, args)  # with the note on repeated calls
+    return base.clip(result, HOLD_CHARS) if self.held > 0 else result
 
   async def run_checks(self) -> str:
     """Runs every check command and returns what holds and what does not."""
@@ -1169,10 +1235,15 @@ class Redline(Desk):
   async def compact(self, force: bool = False) -> bool:
     before = len(self.messages)
     done = await super().compact(force)
-    if done and len(self.messages) < before and self.register.entries and len(self.messages) > 2:
+    if done and len(self.messages) < before and len(self.messages) > 2:
       notes = self.messages[2]
-      if isinstance(notes.get("content"), str):  # the register survives a summary word for word
-        notes["content"] += "\n\nThe requirements register as it stands:\n" + self.register.table()
+      if isinstance(notes.get("content"), str):
+        if self.register.entries:  # the register survives a summary word for word
+          notes["content"] += "\n\nThe requirements register as it stands:\n" + self.register.table()
+        if self.goal and self.reminded and not (self.issued or self.versions):  # and so does what is missing
+          state, path = await self.standing()
+          if state != "ok" and path:
+            notes["content"] += UNISSUED.format(turns=self.turns, path=path, state=self.words(state))
     return done
 
 
