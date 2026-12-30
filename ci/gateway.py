@@ -10,11 +10,13 @@ process. On the way through, the gateway
   * adds up what the run costs at the provider's prices, and refuses further calls once the run's budget is spent;
   * writes the totals to a file, numbers only. Nothing of a request or an answer is logged.
 
-    MODEL_API_KEY=<key for clients> <provider key variable>=... python3 ci/gateway.py <cell.json> [port] [usage.json]
+    MODEL_API_KEY=<key for clients> PROVIDER_KEY=<its own key> python3 ci/gateway.py <cell.json> [port] [usage.json]
 
-The cell's model gives: alias, slug, url, key (the name of the variable that holds the provider's key), rpm and tpm (for
-all cells of this model together), limit (how many of them run at once), price ([input, output, cached input], dollars
-per million tokens) and budget (dollars per run).
+The cell's model gives: alias, slug, url, rpm and tpm (for all cells of this model together), limit (how many of them
+run at once), price ([input, output, cached input], dollars per million tokens) and budget (dollars per run). Its key
+field names the repository secret that holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A
+model without a key field is one the provider serves to callers without an account. Its headers, if any, go with every
+call: some providers find their cache again by one.
 """
 
 import collections
@@ -174,7 +176,9 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     """Sends the request on, and waits while the provider is busy."""
     url = urllib.parse.urlsplit(self.model["url"].rstrip("/") + "/chat/completions")
     kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-    headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **(self.model.get("headers") or {})}
+    if self.key:
+      headers["Authorization"] = f"Bearer {self.key}"
     began, wait = time.monotonic(), 5
     while True:
       conn = kind(url.netloc, timeout=600)
@@ -187,7 +191,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
       if answer is not None and answer.status not in BUSY:
         return conn, answer
       asked = (answer.headers.get("Retry-After") or "") if answer is not None else ""
-      pause = min(float(asked), 120) if re.fullmatch(r"\d+(\.\d+)?", asked) else wait
+      pause = float(asked) if re.fullmatch(r"\d+(\.\d+)?", asked) else wait  # hours or days: no wait helps this run
       if time.monotonic() - began + pause > PATIENCE:
         if answer is None:
           raise ConnectionError("the provider cannot be reached")
@@ -234,7 +238,8 @@ def main():
   port, path = int(rest[0]) if rest else 8080, rest[1] if len(rest) > 1 else "/mnt/proxy/usage.json"
   model = json.loads(pathlib.Path(cell).read_text())["model"]
   Gateway.model, Gateway.meter = model, Meter(model, path)
-  Gateway.key, Gateway.client_key = os.environ.pop(model["key"]), os.environ["MODEL_API_KEY"]
+  Gateway.key = os.environ.pop("PROVIDER_KEY", "") if model.get("key") else ""
+  Gateway.client_key = os.environ["MODEL_API_KEY"]
   server = http.server.ThreadingHTTPServer(("0.0.0.0", port), Gateway)
   server.daemon_threads = True
   print(f"gateway up for {model['alias']}: {Gateway.meter.rpm} calls and {Gateway.meter.tpm} tokens a minute", flush=True)

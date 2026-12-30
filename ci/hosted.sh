@@ -2,11 +2,13 @@
 # Starts the gateway to a hosted open-weight model on port 8080 and asks the model a few short questions through it,
 # so a bad key, an empty account or a call the provider does not take shows before a practice job is spent on it.
 #   bash ci/hosted.sh <cell.json>
-# Needs MODEL_API_KEY (what clients of the gateway present) and the provider's key in the variable the cell names.
+# Needs MODEL_API_KEY (what clients of the gateway present) and, for a model that names one, the provider's own key
+# in PROVIDER_KEY.
 set -euo pipefail
 cell="$1"
+: "${MODEL_API_KEY:?}"
 name=$(python3 ci/cell.py get "$cell" model.key)
-: "${!name:?the repository has no $name secret}" "${MODEL_API_KEY:?}"
+[ -z "$name" ] || : "${PROVIDER_KEY:?the repository has no $name secret}"
 mkdir -p /mnt/proxy
 nohup python3 ci/gateway.py "$cell" 8080 /mnt/proxy/usage.json > /mnt/proxy/proxy.log 2>&1 &
 echo $! > /mnt/proxy/proxy.pid

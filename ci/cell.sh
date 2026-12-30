@@ -63,7 +63,7 @@ else
     bash ci/llama.sh "$(get model.repo)" "$(get model.file)" "$(get model.ctx)" "$(get model.mmproj)"
   model_log=/mnt/llama/server.log; answered='prompt eval time'
 fi
-unset VERTEX_API_KEY BASETEN_API_KEY
+unset VERTEX_API_KEY PROVIDER_KEY
 cp /dev/null "$run/model.log"
 
 step "task: $task"
