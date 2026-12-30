@@ -13,7 +13,7 @@ what=$1 model=$2 calls=${3:-18} minutes=${4:-45} switches=${5:-}
 here=${GITHUB_WORKSPACE:-$PWD}
 export PATH="$HOME/.local/bin:$PATH"
 step() { echo "[$(date -u +%H:%M:%S)] $*"; }
-folders="/mnt/run /mnt/proxy /mnt/job /opt/harness /opt/job"
+folders="/mnt/run /mnt/proxy /mnt/job /opt/harness /opt/job /opt/python"
 # shellcheck disable=SC2086
 sudo mkdir -p $folders && sudo chown "$USER" /mnt $folders
 date -u +%s > /mnt/run/started
@@ -74,10 +74,10 @@ if [ "$what" = check ]; then
   result="check ended with code $code"
 else
   step "the entry's server, installed the way submission.yaml says"
-  python=/usr/bin/python3.12  # this machine's own, which every user can run
-  uv venv -q --python $python /opt/harness/venv
+  export UV_PYTHON_INSTALL_DIR=/opt/python UV_PYTHON_PREFERENCE=only-managed  # where every user can run it
+  uv venv -q --python 3.12 /opt/harness/venv
   uv pip install -q --python /opt/harness/venv/bin/python -r requirements.txt
-  uv venv -q --python $python /opt/job/venv
+  uv venv -q --python 3.12 /opt/job/venv
   uv pip install -q --python /opt/job/venv/bin/python reportlab matplotlib numpy pandas pypdf pypdfium2 python-docx \
     openpyxl
   command -v pdftotext > /dev/null || sudo apt-get install -qq -y poppler-utils > /dev/null 2>&1 || true
@@ -93,7 +93,7 @@ else
   step "the job: up to $calls calls and $minutes minutes"
   # What the model runs, it runs as a user of its own, who cannot read this machine's keys.
   id worker > /dev/null 2>&1 || sudo useradd -m worker
-  sudo chown -R worker /mnt/job && chmod -R a+rX /opt/job /opt/harness
+  sudo chown -R worker /mnt/job && chmod -R a+rX /opt/job /opt/harness /opt/python
   sudo -u worker /opt/harness/venv/bin/python -c 'import websockets'  # stops here, before a call is spent on it
   sudo -u worker /opt/job/venv/bin/python -c 'import docx, reportlab'
   code=0
