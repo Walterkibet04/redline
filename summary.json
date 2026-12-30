@@ -1,0 +1,51 @@
+{
+ "id": "s.roof-deck-design.glm53.redline.1",
+ "attempt": 1,
+ "task": "roof-deck-design",
+ "model": "glm-5.3",
+ "model_file": null,
+ "model_kind": "hosted",
+ "config": "redline",
+ "env": {
+  "SEES": "0",
+  "REASONING_EFFORT": "max",
+  "MAX_CALLS": "43",
+  "COMPACT_AT_TOKENS": "300000",
+  "MAX_OUTPUT_TOKENS": "40000",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 170,
+ "exit_code": 1,
+ "score": 0.0,
+ "reward": 0.0,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 3720,
+ "tokens": {
+  "input": 5868677,
+  "cache": 4604032,
+  "output": 255544
+ },
+ "judge_model": "glm-5.3",
+ "model_calls": 45,
+ "used": {
+  "calls": 45,
+  "prompt_tokens": 5873901,
+  "cached_tokens": 4606656,
+  "completion_tokens": 255611,
+  "cost": 0.0,
+  "waited_seconds": 0,
+  "busy_answers": 76,
+  "broken_off": 0,
+  "refused": 0,
+  "sent": 121
+ },
+ "wall_minutes": 68.9,
+ "commit": "92278a00668afddb7526d2594b2f20b53e3941a6",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 9V74 80-Core Processor",
+ "date": "2026-12-30T21:45:45Z"
+}
