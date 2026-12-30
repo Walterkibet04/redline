@@ -74,9 +74,10 @@ if [ "$what" = check ]; then
   result="check ended with code $code"
 else
   step "the entry's server, installed the way submission.yaml says"
-  uv venv -q --python 3.12 /opt/harness/venv
+  python=/usr/bin/python3.12  # this machine's own, which every user can run
+  uv venv -q --python $python /opt/harness/venv
   uv pip install -q --python /opt/harness/venv/bin/python -r requirements.txt
-  uv venv -q --python 3.12 /opt/job/venv
+  uv venv -q --python $python /opt/job/venv
   uv pip install -q --python /opt/job/venv/bin/python reportlab matplotlib numpy pandas pypdf pypdfium2 python-docx \
     openpyxl
   command -v pdftotext > /dev/null || sudo apt-get install -qq -y poppler-utils > /dev/null 2>&1 || true
@@ -93,6 +94,8 @@ else
   # What the model runs, it runs as a user of its own, who cannot read this machine's keys.
   id worker > /dev/null 2>&1 || sudo useradd -m worker
   sudo chown -R worker /mnt/job && chmod -R a+rX /opt/job /opt/harness
+  sudo -u worker /opt/harness/venv/bin/python -c 'import websockets'  # stops here, before a call is spent on it
+  sudo -u worker /opt/job/venv/bin/python -c 'import docx, reportlab'
   code=0
   timeout $((minutes * 60 + 600)) sudo -u worker env -i HOME=/home/worker LANG=C.UTF-8 \
     PATH=/opt/job/venv/bin:/usr/bin:/bin /opt/harness/venv/bin/python /opt/job/fake_evaluator.py \
