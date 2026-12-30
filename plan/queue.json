@@ -137,8 +137,7 @@
    "rpm": 18,
    "limit": 1,
    "per_day": 1,
-   "calls": 48,
-   "wait": 45,
+   "calls": 46,
    "alias": "glm-5.3",
    "slug": "z-ai/glm-5.3:free",
    "price": [
@@ -160,8 +159,12 @@
    ],
    "env": {
     "SEES": "0",
-    "REASONING_EFFORT": "max"
-   }
+    "REASONING_EFFORT": "max",
+    "MAX_CALLS": "43",
+    "COMPACT_AT_TOKENS": "300000",
+    "MAX_OUTPUT_TOKENS": "40000"
+   },
+   "busy_is_free": true
   }
  },
  "configs": {
@@ -519,6 +522,25 @@
     "REVIEW_TURNS": "8"
    },
    "ref": "da463bb5e5562d7294d0dee5017aa398af4dc4f8"
+  },
+  {
+   "name": "s",
+   "tasks": [
+    "roof-deck-design",
+    "seismic-diaphragm-shear",
+    "frame-extension-method",
+    "wind-diaphragm-shear",
+    "heat-rejection-life-cycle-cost"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 170,
+   "publish": true,
+   "ref": "92278a00668afddb7526d2594b2f20b53e3941a6"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
