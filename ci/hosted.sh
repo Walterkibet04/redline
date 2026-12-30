@@ -10,6 +10,7 @@ cell="$1"
 name=$(python3 ci/cell.py get "$cell" model.key)
 [ -z "$name" ] || : "${PROVIDER_KEY:?the repository has no $name secret}"
 mkdir -p /mnt/proxy
+python3 ci/limits.py "$cell" | head -1 | cut -c1-200 || true  # how much of the day's allowance is left, where it is told
 nohup python3 ci/gateway.py "$cell" 8080 /mnt/proxy/usage.json > /mnt/proxy/proxy.log 2>&1 &
 echo $! > /mnt/proxy/proxy.pid
 for _ in $(seq 1 30); do

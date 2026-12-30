@@ -15,13 +15,14 @@ process. On the way through, the gateway
 
 The cell's model gives: alias, slug, url, rpm and tpm (for all cells of this model together), limit (how many of them
 run at once), price ([input, output, cached input], dollars per million tokens), budget (dollars per run) and calls
-(how many the provider gets from one run, repeated ones included). Its key field names the repository secret that
-holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A model without a key field is one the
-provider serves to callers without an account. Its headers, if any, go with every call; a header whose value is "run"
-gets one value for the whole run, by which some providers find their cache again. Its rename field gives other names
-for request fields the provider does not know, its add field holds fields that go with every request (say, that only
-hosts which keep nothing may serve it), and its drop field names parts of a streamed answer the agent has no use for.
-Its wait is the first pause, in seconds, when the provider is busy: longer where a refused call counts as one too.
+(how many the provider gets from one run: repeated ones included, unless busy_is_free says that it does not count
+those it was too busy for). Its key field names the repository secret that holds the provider's key; the workflows
+pass that secret on as PROVIDER_KEY. A model without a key field is one the provider serves to callers without an
+account. Its headers, if any, go with every call; a header whose value is "run" gets one value for the whole run, by
+which some providers find their cache again. Its rename field gives other names for request fields the provider does
+not know, its add field holds fields that go with every request (say, that only hosts which keep nothing may serve
+it), and its drop field names parts of a streamed answer the agent has no use for. Its wait is the first pause, in
+seconds, when the provider is busy.
 
 KEEP=<folder> keeps every request and answer there. Only for a job of our own: a practice job must not be written down.
 """
@@ -72,7 +73,7 @@ class Meter:
     self.rpm = max(1, int(model.get("rpm", 1000)) // share)
     self.tpm = int(model.get("tpm", 10**9)) // share
     self.price, self.budget = model.get("price") or [0, 0, 0], float(model.get("budget") or 0)
-    self.calls = int(model.get("calls") or 0)
+    self.calls, self.busy_is_free = int(model.get("calls") or 0), bool(model.get("busy_is_free"))
     self.path, self.lock, self.window = pathlib.Path(path), threading.Lock(), collections.deque()
     self.day_over = False  # the provider's allowance for the day is used up
     self.totals = {"calls": 0, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "cost": 0.0,
@@ -92,7 +93,8 @@ class Meter:
     """Why no more calls are made, or ""."""
     if self.day_over:
       return "the provider's allowance for the day is used up"
-    if self.budget and self.totals["cost"] >= self.budget or self.calls and self.totals["sent"] >= self.calls:
+    sent = self.totals["sent"] - (self.totals["busy_answers"] if self.busy_is_free else 0)
+    if self.budget and self.totals["cost"] >= self.budget or self.calls and sent >= self.calls:
       return "the budget of this run is spent"
     return ""
 
@@ -237,6 +239,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         answer = None
       if answer is not None and answer.status not in BUSY:
         return conn, answer, None
+      self.meter.add(busy_answers=1)
       said = answer.read() if answer is not None else None
       asked = (answer.headers.get("Retry-After") or "") if answer is not None else ""
       timed = re.fullmatch(r"\d+(\.\d+)?", asked)
@@ -253,7 +256,6 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         return conn, answer, said
       if answer is not None:
         conn.close()
-      self.meter.add(busy_answers=1)
       self.note(f"the provider is busy ({answer.status if answer is not None else 'no answer'}): again in {pause:.0f} s")
       time.sleep(pause)
       wait = max(wait, min(wait * 2, 60))
