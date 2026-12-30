@@ -74,21 +74,21 @@
     1.0,
     0.005
    ],
-   "budget": 1.5,
+   "budget": 0.6,
    "env": {
     "COMPACT_AT_TOKENS": "45000",
     "MAX_OUTPUT_TOKENS": "16000",
     "RESULT_CHARS": "12000",
     "REASONING_EFFORT": "high",
-    "MAX_TOKENS": "15e6"
+    "MAX_TOKENS": "8e6"
    }
   },
   "glm52": {
    "kind": "hosted",
    "url": "https://inference.baseten.co/v1",
    "key": "BASETEN_API_KEY",
-   "rpm": 15,
-   "tpm": 100000,
+   "rpm": 120,
+   "tpm": 500000,
    "limit": 1,
    "alias": "glm-5.2",
    "slug": "zai-org/GLM-5.2",
@@ -447,6 +447,21 @@
    "minutes": 180,
    "publish": true,
    "ref": "1bb8a12e637560d220f6baa701fe8ce19a5cafcf"
+  },
+  {
+   "name": "q",
+   "tasks": [
+    "roof-deck-design"
+   ],
+   "models": [
+    "dsflash"
+   ],
+   "configs": [
+    "full"
+   ],
+   "minutes": 270,
+   "publish": true,
+   "ref": "1530ddad9ef6c8cf13b3405617580a41e7cdd6e8"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
