@@ -70,6 +70,9 @@ if os.environ.get("ROWS"):  # a job that also hands in a requirements register, 
     ENGINEER.insert(2, write([r.replace('"', '""') if '"' in r else r for r in WRONG]))
   if os.environ["ROWS"] not in ("none", "left"):
     ENGINEER.insert(6, write(RIGHT))
+# HOARD=1: a model that reads on through every reminder and writes only when the job is put on hold; HOARD=never: not then
+# either. SLOW=<s>: seconds each answer takes.
+HOARD, SLOW = os.environ.get("HOARD", ""), float(os.environ.get("SLOW") or 0)
 # USAGE=<n>: every call reports a conversation of n tokens. REFUSE=<n>: from the nth call on, the endpoint refuses.
 USAGE, REFUSE = int(os.environ.get("USAGE") or 0), int(os.environ.get("REFUSE") or 0)
 # RUNAWAY=1: a model whose first turn is all thinking, cut off at the output limit
@@ -95,6 +98,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
     messages = body["messages"]
     state["calls"] += 1
+    if os.environ.get("DUMP"):  # DUMP=<folder>: every request is kept there
+      with open(os.path.join(os.environ["DUMP"], f"{state['calls']:03d}.json"), "w", encoding="utf-8") as f:
+        json.dump(body, f, indent=1)
+    time.sleep(SLOW)
     if REFUSE and state["calls"] >= REFUSE:
       print(f"  model call {state['calls']}: refused", file=sys.stderr)
       said = b'{"error": {"message": "the limit for this key is reached", "code": 403}}'
@@ -118,6 +125,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
       turn, state["ran_away"] = RUNAWAY, True
     elif body.get("tool_choice") == "none":  # a summary or a closing answer was asked for; MUTE=1 gives none
       turn = "" if os.environ.get("MUTE") else "Notes: the work so far, in short."
+    elif HOARD and not state.get("told"):
+      state["told"] = HOARD != "never" and any("Hold point." in str(m.get("content")) for m in messages)
+      turn = [("bash", {"command": f"seq {state['calls']} 2000"})]  # one more read even after the order
     else:
       turn = ENGINEER[min(state["played"], len(ENGINEER) - 1)]
       state["played"] += 1
