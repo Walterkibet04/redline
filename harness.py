@@ -62,14 +62,17 @@ EFFORT_PLAN = dict(part.split("=", 1) for part in os.environ.get("EFFORT_PLAN", 
 LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 MAX_ROUNDS = int(os.environ.get("MAX_ROUNDS", "3"))  # times the work can be sent back
 EMPTY_HANDED = 2  # times an answer is refused while nothing has been delivered
-# When the first complete deliverable is due: after this many model turns or this share of the time (or of the model
-# tokens the job may use), whichever comes first, and again at the second pair. "0" switches the reminders off, and the
-# hold point with them.
+# When the job is asked for its deliverable, while there is none: after this many model turns or this share of the time
+# (or of the model tokens the job may use), whichever comes first. At the first pair for a first version, before the
+# analysis; at the next two for a complete one. "0" switches the reminders off, and the hold point with them.
 ISSUE_BY = [
     (int(a), float(b))
-    for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "60,0.35;90,0.5").split(";") if "," in part)
+    for a, b in (part.split(",") for part in os.environ.get("ISSUE_BY", "25,0.15;60,0.35;90,0.5").split(";") if "," in part)
 ]
-# The hold point, for a job that reads on through both reminders: from here until the deliverable exists the results of
+# Once there is a deliverable: the turns, or the share of the time, tokens or calls, after which one that nobody has
+# written again is pointed out, so that a first version does not end up as the last. "0" switches this off.
+RENEW = [float(n) for n in os.environ.get("RENEW", "30,0.2").split(",")]
+# The hold point, for a job that reads on through the reminders: from here until the deliverable exists the results of
 # its calls are cut short. It also comes when no more than HOLD_PACE turns fit in the time or the tokens left. "0"
 # switches it off.
 HOLD_AT = [float(n) for n in os.environ.get("HOLD_AT", "120,0.6").split(",")] if ISSUE_BY else [0.0]
@@ -118,15 +121,21 @@ everything else you do well, so a compliant design comes first and a cheap or el
 
 How to work:
 1. Read the whole brief. List every file it asks for, with the exact path, name and format.
-2. Find the documents that govern. Folders hold superseded revisions, drafts and unrelated sheets: compare revision \
+2. Issue first, then improve. Before the analysis, produce every file the brief asks for, from its templates where it \
+gives any: complete in format (each sheet, column, key and section), with your best guess for what is not known yet. \
+Use one script that takes your results from one file and builds each deliverable in its own step, so that an error in \
+one does not cost the others. Run it and open what came out. From then on whatever you settle goes into the results \
+and the script runs again: what is on disk is never further behind than your last step. Keep a list of the guesses, \
+and leave none at the end. This is about files: send, submit or post nothing before it is final.
+3. Find the documents that govern. Folders hold superseded revisions, drafts and unrelated sheets: compare revision \
 letters, dates and transmittals, and say in your deliverable which document you relied on. When two documents \
 disagree, follow the later or the stricter one, and report the conflict.{look}{register}
-4. Compute with code, never by hand, and keep the scripts. Carry units. Check each key number a second way.
-5. Write every deliverable early, then improve it. Produce office and CAD formats with code, so they are real files of \
-that format. In a report, give the answer first, then the basis: each figure with its document, sheet or page.
-6. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
+5. Compute with code, never by hand, and keep the scripts. Carry units. Check each key number a second way.
+6. Produce office and CAD formats with code, so they are real files of that format. In a report, give the answer first, \
+then the basis: each figure with its document, sheet or page.
+7. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
 the alternatives, throws out every one that breaks a hard limit, and keeps the best.
-7. Before you finish, open every deliverable again as the checker will.
+8. Before you finish, open every deliverable again as the checker will.
 
 You have about {minutes} minutes; the time left is shown after the results of your tools.{calls} One reply carries about \
 {limit} tokens (some {lines} lines of code): a longer tool call is cut off and lost, so write a long file in parts, or \
@@ -142,7 +151,7 @@ LOOK_TEXT = """ Use look to see a drawing, scan or figure: the whole page first,
 Do not trust a drawing's text layer alone."""
 
 REGISTER_TEXT = """
-3. Keep the requirements register with the register tool. Before you design, enter every requirement you can find: \
+4. Keep the requirements register with the register tool. Before you design, enter every requirement you can find: \
 "hard" for limits that make the work unsafe, non-compliant or unusable when missed, "format" for paths, names, sheets, \
 columns and units, "goal" for what should be as low or high as possible, "soft" for the rest. Give each one its \
 source. For every hard and format entry write a check: a bash command that exits 0 only when the delivered files meet \
@@ -211,6 +220,11 @@ EMPTY_NAMED = """The job is not issued: {path} {state}, so as it stands it score
 scores more than none, and you have {minutes} minutes left. Write a first complete version of it now, at exactly \
 that path and in the format the brief asks for, then improve it. Answer again only when it is there."""
 
+ISSUE_FIRST = """
+[{clock}, and {path} {state}. Issue the first version now, before the analysis: from the brief's templates where it \
+gives any, complete in format, with your best guess where a number is still missing. It takes a call or two, and from \
+then on every result goes straight into it.]"""
+
 ISSUE_NOW = """
 [{clock}, and {path} {state}. Issue a first complete version of it now from what you \
 already know: every file, sheet and field the brief asks for, valid in format, with your best current numbers. Then \
@@ -229,11 +243,17 @@ stands in the register is given back to you.]"""
 HOLD = """Hold point. {clock}, and {path} {state}. A job that ends like this scores zero, whatever the working \
 behind it is worth, so reading and analysis stop here. With your next call write every file the brief asks for: \
 complete in format (each sheet, column, key and section), with the best numbers you have. Where a number is still \
-missing, put your best estimate and list it as open.{how} Until the file is there, what your calls return is cut to \
+missing, put your best estimate and list it as open. Build each file in its own step, so that an error in one does not \
+cost the others, and pack what there is.{how} Until the file is there, what your calls return is cut to \
 {chars} characters; after that it comes in full again, and you improve the file in place."""
 
 HELD = """
-[on hold: {path} {state}. Write it now; what calls return is cut to {chars} characters until it is there.]"""
+[on hold: {path} {state}. Write it now, each file in its own step, and pack what there is; what calls return is cut to \
+{chars} characters until it is there.]"""
+
+OUTDATED = """
+[{path} has not been written again for {turns} turns. Put into it now whatever you have settled since, so that it holds \
+your results and not your first guesses. Then go on.]"""
 
 RELEASED = """
 [{path} is there: the hold is lifted, and what your calls return comes in full again. Open it once as the checker \
@@ -456,9 +476,13 @@ class Desk(Plain):
     """Whether most of the job's model tokens or calls are used."""
     return bool(MAX_TOKENS and self.tokens >= LATE * MAX_TOKENS or MAX_CALLS and self.calls >= LATE * MAX_CALLS)
 
+  def kept_back(self) -> int:
+    """Model calls kept for the closing answer."""
+    return 1
+
   def calls_left(self) -> int:
-    """How many more turns the job's model calls allow; the last call is kept for the closing answer."""
-    return max(0, MAX_CALLS - 1 - self.calls)
+    """How many more turns the job's model calls allow."""
+    return max(0, MAX_CALLS - self.kept_back() - self.calls)
 
   def turns_left(self) -> str:
     """Said under every turn's results once the job's model tokens or calls are running out."""
@@ -674,7 +698,7 @@ class Desk(Plain):
         await self.session.log(f"{self.tokens / 1e6:.1f} million model tokens used, the limit for one job")
         return None
       if MAX_CALLS and not self.calls_left():
-        await self.session.log(f"{self.calls} model calls used: the last one is for the closing answer")
+        await self.session.log(f"{self.calls} of {MAX_CALLS} model calls used")
         return None
       self.pace()
       try:
@@ -821,6 +845,7 @@ class Redline(Desk):
     self.goal: list[dict[str, str]] = []  # the files the brief names as deliverables, best evidence first
     self.budget: float | None = None  # seconds the job had at its start
     self.reminded, self.issued = 0, False
+    self.seen = (0, 0.0, "")  # when the deliverable was last looked at: turn, share of the job used, fingerprint
     self.held, self.holds = 0, 0  # turns since the hold point (0 while the job is not on hold), and holds so far
     self.asked = 0  # times an empty register was pointed out
     self.sham: list[str] = []  # [what, kind] when the deliverable is not what its name says: ["text", "docx"]
@@ -831,6 +856,10 @@ class Redline(Desk):
 
   def speaks(self) -> bool:
     return not self.versions  # once a round is closed, its covering note stands until the next one is
+
+  def kept_back(self) -> int:
+    """None while nothing is delivered: that call is worth more as one more try, and the harness writes the note."""
+    return 1 if self.issued or self.versions or not self.goal else 0
 
   # -- the job -----------------------------------------------------------------
 
@@ -872,7 +901,7 @@ class Redline(Desk):
                 limit=self.output_ceiling,
                 lines=self.part_lines(),
                 look=LOOK_TEXT if LOOK else "",
-                register=(REGISTER_TEXT if REGISTER else "\n3. Note every requirement before you design.")
+                register=(REGISTER_TEXT if REGISTER else "\n4. Note every requirement before you design.")
                 + (LEDGER_TEXT.format(name=self.ledger_name()) if self.ledger else ""),
             ),
         },
@@ -968,14 +997,16 @@ class Redline(Desk):
     return UNREGISTERED.format(turns=self.turns)
 
   async def unissued(self) -> str:
-    """Sees to it that something is issued: two reminders, and then the hold point."""
-    if self.issued or self.versions or not self.goal or not ISSUE_BY:
+    """Sees to it that something is issued (reminders, and then the hold point), and that it is kept up to date."""
+    if self.versions or not self.goal or not ISSUE_BY:
       return ""
     left = self.session.time_left()
     minutes = 0.0 if left is None or not self.budget else 1 - left / self.budget
     tokens = self.tokens / MAX_TOKENS if MAX_TOKENS else 0.0
     calls = self.calls / MAX_CALLS if MAX_CALLS else 0.0
     used = max(minutes, tokens, calls)
+    if self.issued:
+      return await self.outdated(used)
     hold = self.held > 0 or self.hold_due(used, left)
     if not hold:
       if self.reminded >= len(ISSUE_BY):
@@ -986,6 +1017,7 @@ class Redline(Desk):
     state, path = await self.standing()
     if state == "ok" or not path:
       self.issued, held, self.held = True, self.held, 0
+      self.seen = (self.turns, used, await self.fingerprint())
       if held > 0:
         await self.session.log(f"turn {self.turns}: {path} is there, the hold is lifted after {held} turns")
         return RELEASED.format(path=path)
@@ -1007,8 +1039,30 @@ class Redline(Desk):
     how = ""
     if state == "sham":
       how = f"\n[A real file of that kind is written with {self.maker()}, not typed as text.]"
-    note = ISSUE_NOW if self.reminded == 1 else ISSUE_LATE
+    more = len(ISSUE_BY) - self.reminded  # reminders still to come
+    note = ISSUE_FIRST if more > 1 else ISSUE_NOW if more or self.reminded == 1 else ISSUE_LATE
     return note.format(clock=clock, path=path, state=self.words(state)) + how
+
+  async def fingerprint(self) -> str:
+    """What the deliverable holds now, in sixteen characters; "" when that cannot be told."""
+    try:
+      result = await self.session.exec(brief.print_command(self.goal[0], self.roots()), 120)
+    except taskbridge.TaskError:
+      return ""
+    return (result.get("output") or "").strip()
+
+  async def outdated(self, used: float) -> str:
+    """Points out a deliverable that has stood still while the work went on."""
+    turns, share, before = self.seen
+    if len(RENEW) < 2 or self.turns - turns < RENEW[0] and used - share < RENEW[1]:
+      return ""
+    now = await self.fingerprint()
+    self.seen = (self.turns, used, now)
+    if not now or now != before:
+      return ""
+    path = self.goal[0]["path"]
+    await self.session.log(f"turn {self.turns}: {path} has not been written again for {self.turns - turns} turns, pointed out")
+    return OUTDATED.format(path=path, turns=self.turns - turns)
 
   def hold_due(self, used: float, left: float | None) -> bool:
     """Whether the job goes on hold: by turns, by the share of the time, or because few turns still fit.
@@ -1258,8 +1312,8 @@ class Redline(Desk):
     return answer
 
   async def close(self, why: str) -> str:
-    """Ends the job when time, tokens or money run out, on the best version there is."""
-    text = await self.finish(why)
+    """Ends the job when time, tokens, calls or money run out, on the best version there is."""
+    text = "" if MAX_CALLS and self.calls >= MAX_CALLS else await self.finish(why)
     if self.versions and REGISTER and self.register.entries:
       await self.run_checks()
       best = self.best()

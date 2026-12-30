@@ -160,6 +160,11 @@ def mark_command(target: dict[str, str], roots: list[str], store: str) -> str:
   return f"{_find(target, roots)} > {store}"
 
 
+def print_command(target: dict[str, str], roots: list[str]) -> str:
+  """A bash command that prints a fingerprint of what the target holds: the same one as long as nobody writes it."""
+  return f"{_find(target, roots)} | sha256sum | cut -c1-16"
+
+
 def check_command(target: dict[str, str], roots: list[str], store: str) -> str:
   """A bash command that prints where the target stands: `ok`, `missing`, `stale`, or `sham <what> <ext>`.
 

@@ -30,10 +30,15 @@ A further set of rules comes from watching runs fail, and is about issuing the w
   ...", "Save it as ..."), so the harness can tell an issued job from one that is still scripts and notes, and a
   real deliverable from the starting stub nobody replaced. An answer is not accepted while that file is missing or
   unchanged.
-- **Issue early.** When a third of the time (or of the model tokens the job may use) or 60 model turns have gone and
-  the deliverable does not exist, the agent is told so under its next tool result, and once more at half or 90 turns.
-  A job that ends before its deliverable exists scores zero, whatever the working behind it is worth.
-- **A hold point.** A job that reads on through both reminders is put on hold after 120 turns or 60 percent of its
+- **Issue first, then improve.** The agent is told to produce every file the brief asks for before the analysis, from
+  the brief's templates where there are any and with its best guesses, each file in its own step, and to write every
+  result into them from then on. While the deliverable does not exist it is reminded under a tool result: after 15
+  percent of the time (or of the model tokens the job may use) or 25 model turns, a third or 60, and half or 90. One
+  that nobody has written again for 30 turns or a fifth of the job is pointed out too, so that a first version does
+  not end up as the last. A job that ends before its deliverable exists scores zero, whatever the working behind it is
+  worth: on GLM-5.3 a design was finished and checked, and one wrong line in the script that wrote the files, met
+  only at the very end, cost all of it.
+- **A hold point.** A job that reads on through all three reminders is put on hold after 120 turns or 60 percent of its
   time or tokens. The agent is ordered to write the deliverable with its next call, and until the file exists what its
   calls return is cut to 1,500 characters. The hold is given up after 40 turns, so that a brief read wrongly cannot
   block a job, and comes back once when only about five more turns fit.
@@ -69,10 +74,10 @@ Each routine has a switch (`SURVEY`, `LOOK`, `REGISTER`, `REVIEW`, `LEDGER`, `GU
 the trimming; set to `0` to turn it off), so each can be measured on its own. `LEDGER` reports through the register's
 tools and is off when `REGISTER` is. With `SURVEY`, `LOOK`, `REGISTER`, `REVIEW` and `GUARD` off, the harness is the
 kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never, and no hold point
-either), `HOLD_AT` when the hold point does, `MAX_ROUNDS` how often work can be sent back, `MAX_TOKENS` the stop (`0`
-for none), and `EFFORT_PLAN` the thinking effort by phase of the job. `MAX_CALLS` is off unless set: for an endpoint
-that gives so many calls a day, it tells the agent how many replies it has, and the reminders, the hold point and the
-review follow the replies as they follow the clock.
+either), `RENEW` when a deliverable left standing is pointed out, `HOLD_AT` when the hold point comes, `MAX_ROUNDS`
+how often work can be sent back, `MAX_TOKENS` the stop (`0` for none), and `EFFORT_PLAN` the thinking effort by phase
+of the job. `MAX_CALLS` is off unless set: for an endpoint that gives so many calls a day, it tells the agent how many
+replies it has, and the reminders, the hold point and the review follow the replies as they follow the clock.
 
 `submission.yaml` allows replies of up to 64,000 tokens, thinking included; Gemini 4 Neon's own limit is 65,536. The
 thinking level stays at the loop's `high`, one step below the gateway's default for this model: the last step is
