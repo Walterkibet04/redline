@@ -43,6 +43,8 @@ if os.environ.get("DAWDLE"):  # a model that keeps rewording one read, and write
   ENGINEER[0:0] = [
       [("bash", {"command": f"sed -n '3,{20 + n}p' docs/spec.txt | head -n 4"})] for n in range(int(os.environ["DAWDLE"]))
   ]
+if os.environ.get("STALL"):  # a model that writes its first version and then reads on for a long time
+  ENGINEER[2:2] = [[("bash", {"command": f"seq {n + 1} 900"})] for n in range(int(os.environ["STALL"]))]
 if os.environ.get("STUB"):  # a model that says it is done while the deliverable is still the starting stub
   ENGINEER[0:0] = [[("bash", {"command": "ls docs out"})], "The report is complete and saved to out/report.md."]
 if os.environ.get("CUTOFF"):  # a model that types a long file into one call and is cut off, again and again
