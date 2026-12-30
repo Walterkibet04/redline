@@ -1,23 +1,20 @@
-The requested note has been prepared and saved.
+The resolution basis note has been prepared and saved.
 
 **File Path:** `/filesystem/CFDME-2025-041_resolution_note_revA.docx`
 
-**Key Results Summary:**
-*   **Plume Resolution Index ($D^*/dx$):** 7.5 (Calculated: 7.52).
-*   **Cell Size ($dx$):** 0.5 m.
-*   **Plume Length Scale ($D^*$):** 3.76 m.
-*   **Band Status:** **Met** (within the required 5–10 band).
-*   **Resolved-Energy Figure:** Captured at $0.75 \cdot D^*$ above the source, which is within the region described by the index.
-*   **Ambient Values:** Calculated using standard atmospheric values ($\rho_\infty = 1.204 \text{ kg/m}^3, T_\infty = 293.15 \text{ K}$). While the Avra Valley site data shows higher design temperatures (35-42 °C), the $D^*$ scale is robust enough that the shift is negligible for the resolution assessment.
-*   **Resolution Acceptance Basis:** Rests on the $D^*/dx$ index (5–10) and the Pope resolved-TKE fraction (>80%). The current TKE fraction is 84%.
+### Key Results:
+*   **Plume Resolution Index ($D^*/dx$):** 7.5
+*   **Plume Characteristic Diameter ($D^*$):** 3.76 m
+*   **Cell Size ($dx$):** 0.5 m
+*   **Pope Resolved-TKE Fraction:** 84%
+*   **Compliance:** Both the Plume Resolution Index (within the [5, 10] band) and the Pope TKE criterion ($\ge$ 80%) are met.
 
-**Assumptions:**
-*   It is assumed that the standard atmospheric values for non-dimensionalization are acceptable for the scaling law, despite the site-specific meteorology.
-*   The "resolved-energy" refers to the temperature/velocity peaks captured by the centreline probe used in the grid study.
+### Summary of Technical Findings:
+*   **Resolution Acceptance:** The basis rests on the $D^*/dx$ index and the Pope TKE criterion. Both are met, and no technical decisions are required from Marguerite regarding the physics or the methodology.
+*   **Spatial Context:** The resolved-energy figure (84% TKE) was taken at the centerline probe (0.75·$D^*$ above the source), which is within the buoyancy-dominated region described by the index.
+*   **Ambient Conditions:** The $D^*$ calculation used $T_\infty = 293.15\text{ K}$ ($20^\circ\text{C}$), which is lower than the site design envelope of $35\text{--}42^\circ\text{C}$. Because $D^* \propto T_\infty^{-1/5}$, warmer site conditions would slightly decrease $D^*$ and the resulting $D^*/dx$ index. However, the current index of 7.5 provides sufficient margin to stay within the required [5, 10] band.
+*   **Closure Status:** The item **cannot** currently be closed because the resolution metrics are located in Appendix C. Per *QA Verification Standard rev 3 §5–§6*, these must be stated in the Verification body of the report, not the appendix. Moving this data to the main body will settle the item.
 
-**Items for Marguerite's Resolution:**
-1.  **Documentation Placement:** Acceptance that the resolution metrics (index and TKE) be moved from the appendix to the main body of the Verification section in the report.
-2.  **Scaling Basis:** Confirmation that using standard ambient values for the $D^*$ calculation (rather than site-specific meteorological data) is acceptable.
-
-**Closure Status:**
-The item **can close** once the documentation is moved to the report body and the scaling basis is approved.
+### Assumptions:
+*   Assumed constant pressure and density relationship for the $D^*$ sensitivity analysis ($D^* \propto T_\infty^{-1/5}$).
+*   Assumed the "Verification body" refers to the main report sections (e.g., Section 3 or 4) as distinguished from the Appendices.
