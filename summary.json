@@ -1,0 +1,22 @@
+{
+  "id": "own.check.gemini-helium.6",
+  "task": "own-check",
+  "model": "gemini-helium",
+  "switches": "",
+  "result": "check ended with code 0",
+  "used": {
+    "calls": 9,
+    "prompt_tokens": 15742,
+    "cached_tokens": 0,
+    "completion_tokens": 1041,
+    "cost": 0.0,
+    "waited_seconds": 17,
+    "busy_answers": 2,
+    "broken_off": 0,
+    "refused": 0,
+    "sent": 11
+  },
+  "wall_minutes": 7.3,
+  "commit": "e84433fbdf28f5f74300c9c6ddca68ff06f540fc",
+  "attempt": 1
+}
