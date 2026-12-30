@@ -7,7 +7,8 @@ process. On the way through, the gateway
 
   * keeps to the provider's limits on calls and tokens per minute, and waits where a call would break them;
   * waits out a "too many requests" or "overloaded" answer instead of handing it to the agent;
-  * adds up what the run costs at the provider's prices, and refuses further calls once the run's budget is spent;
+  * adds up what the run costs at the provider's prices, and refuses further calls once the run's budget is spent, or
+    the provider says that its allowance for the day is;
   * writes the totals to a file, numbers only. Nothing of a request or an answer is logged.
 
     MODEL_API_KEY=<key for clients> PROVIDER_KEY=<its own key> python3 ci/gateway.py <cell.json> [port] [usage.json]
@@ -16,8 +17,9 @@ The cell's model gives: alias, slug, url, rpm and tpm (for all cells of this mod
 run at once), price ([input, output, cached input], dollars per million tokens), budget (dollars per run) and calls
 (how many the provider gets from one run, repeated ones included). Its key field names the repository secret that
 holds the provider's key; the workflows pass that secret on as PROVIDER_KEY. A model without a key field is one the
-provider serves to callers without an account. Its headers, if any, go with every call: some providers find their
-cache again by one.
+provider serves to callers without an account. Its headers, if any, go with every call; a header whose value is "run"
+gets one value for the whole run, by which some providers find their cache again. Its rename field gives other names
+for request fields the provider does not know.
 
 KEEP=<folder> keeps every request and answer there. Only for a job of our own: a practice job must not be written down.
 """
@@ -30,6 +32,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import sys
 import threading
 import time
@@ -57,6 +60,7 @@ class Meter:
     self.price, self.budget = model.get("price") or [0, 0, 0], float(model.get("budget") or 0)
     self.calls = int(model.get("calls") or 0)
     self.path, self.lock, self.window = pathlib.Path(path), threading.Lock(), collections.deque()
+    self.day_over = False  # the provider's allowance for the day is used up
     self.totals = {"calls": 0, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "cost": 0.0,
                    "waited_seconds": 0, "busy_answers": 0, "broken_off": 0, "refused": 0, "sent": 0}
     self.save()
@@ -71,7 +75,12 @@ class Meter:
       self.save()
 
   def spent(self):
-    return bool(self.budget and self.totals["cost"] >= self.budget or self.calls and self.totals["sent"] >= self.calls)
+    """Why no more calls are made, or ""."""
+    if self.day_over:
+      return "the provider's allowance for the day is used up"
+    if self.budget and self.totals["cost"] >= self.budget or self.calls and self.totals["sent"] >= self.calls:
+      return "the budget of this run is spent"
+    return ""
 
   def turn(self, tokens):
     """Waits until a call of about `tokens` fits the last minute, and books it."""
@@ -102,7 +111,7 @@ class Meter:
 
 class Gateway(http.server.BaseHTTPRequestHandler):
   protocol_version = "HTTP/1.1"
-  model, meter, key, client_key, keep = {}, None, "", "", ""
+  model, meter, key, client_key, keep, headers_out = {}, None, "", "", "", {}
 
   def log_message(self, *args):
     pass
@@ -154,17 +163,24 @@ class Gateway(http.server.BaseHTTPRequestHandler):
       return
     if self.meter.spent():
       self.meter.add(refused=1)
-      self.refuse(403, "the budget of this run is spent")
+      self.refuse(403, self.meter.spent())
       return
     body["model"] = self.model["slug"]  # "<alias>-judge", the kit's name for a grader's call, goes to the same model
+    for old, new in (self.model.get("rename") or {}).items():
+      if old in body:
+        body[new] = body.pop(old)
     entry = self.meter.turn(size(body))
     conn = None
     try:
-      conn, answer = self.ask(json.dumps(body).encode())
+      conn, answer, data = self.ask(json.dumps(body).encode())
+      if self.meter.day_over:
+        self.meter.add(refused=1)
+        self.refuse(403, self.meter.spent())
+        return
       if answer.status == 200 and body.get("stream"):
         self.stream(entry, answer)
         return
-      data = answer.read()
+      data = answer.read() if data is None else data
       self.store("answer.json", data)
       if answer.status == 200:
         self.done(entry, json.loads(data).get("usage") or {})
@@ -183,10 +199,14 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         conn.close()
 
   def ask(self, body):
-    """Sends the request on, and waits while the provider is busy."""
+    """Sends the request on, and waits while the provider is busy.
+
+    Returns:
+      The connection, the answer, and the answer's body where it was read to see why the provider is busy.
+    """
     url = urllib.parse.urlsplit(self.model["url"].rstrip("/") + "/chat/completions")
     kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-    headers = {"Content-Type": "application/json", **(self.model.get("headers") or {})}
+    headers = {"Content-Type": "application/json", **self.headers_out}
     if self.key:
       headers["Authorization"] = f"Bearer {self.key}"
     began, wait = time.monotonic(), 5
@@ -201,15 +221,22 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         conn.close()
         answer = None
       if answer is not None and answer.status not in BUSY:
-        return conn, answer
+        return conn, answer, None
+      said = answer.read() if answer is not None else None
       asked = (answer.headers.get("Retry-After") or "") if answer is not None else ""
-      pause = float(asked) if re.fullmatch(r"\d+(\.\d+)?", asked) else wait  # hours or days: no wait helps this run
-      if time.monotonic() - began + pause > PATIENCE or self.meter.spent():
+      timed = re.fullmatch(r"\d+(\.\d+)?", asked)
+      pause = float(asked) if timed else wait  # hours or days: no wait helps this run
+      too_long = time.monotonic() - began + pause > PATIENCE
+      daily = answer is not None and answer.status == 429 and re.search(rb"daily|per.?day", said, re.I)
+      if daily and (too_long or not timed):
+        self.meter.day_over = True
+        self.note("the provider's allowance for the day is used up")
+        return conn, answer, said
+      if too_long or self.meter.spent():
         if answer is None:
           raise ConnectionError("the provider cannot be reached")
-        return conn, answer
+        return conn, answer, said
       if answer is not None:
-        answer.read()
         conn.close()
       self.meter.add(busy_answers=1)
       self.note(f"the provider is busy ({answer.status if answer is not None else 'no answer'}): again in {pause:.0f} s")
@@ -248,6 +275,13 @@ class Gateway(http.server.BaseHTTPRequestHandler):
               f" ${self.meter.totals['cost']:.3f} so far")
 
 
+class Server(http.server.ThreadingHTTPServer):
+  daemon_threads = True
+
+  def handle_error(self, request, client_address):  # a client that hung up: one line, not a page of traceback
+    print(f"a client's connection ended: {sys.exc_info()[0].__name__}", flush=True)
+
+
 def main():
   cell, *rest = sys.argv[1:]
   port, path = int(rest[0]) if rest else 8080, rest[1] if len(rest) > 1 else "/mnt/proxy/usage.json"
@@ -256,8 +290,9 @@ def main():
   Gateway.key = os.environ.pop("PROVIDER_KEY", "") if model.get("key") else ""
   Gateway.client_key = os.environ["MODEL_API_KEY"]
   Gateway.keep = os.environ.get("KEEP", "")
-  server = http.server.ThreadingHTTPServer(("0.0.0.0", port), Gateway)
-  server.daemon_threads = True
+  run = secrets.token_hex(12)
+  Gateway.headers_out = {name: run if value == "run" else value for name, value in (model.get("headers") or {}).items()}
+  server = Server(("0.0.0.0", port), Gateway)
   print(f"gateway up for {model['alias']}: {Gateway.meter.rpm} calls and {Gateway.meter.tpm} tokens a minute", flush=True)
   server.serve_forever()
 

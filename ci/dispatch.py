@@ -3,8 +3,9 @@
 """Picks the next cells of plan/queue.json to run and claims them.
 
 A cell is one practice job with one model and one set of harness switches. A cell is finished when
-refs/runs/done/<id> exists, and taken while refs/runs/claim/<id> is younger than a job can last. Prints
-`cells=<json list>` and `count=<n>` for the workflow.
+refs/runs/done/<id> exists, and taken while refs/runs/claim/<id> is younger than a job can last. A model may say how
+many of its cells run at once (limit) and, where a provider gives so many tokens a day, how many of them start in one
+day, UTC (per_day). Prints `cells=<json list>` and `count=<n>` for the workflow.
 """
 
 import json
@@ -77,6 +78,10 @@ def main():
   busy = {}  # cells running per model: a model behind a rate limit takes only a few at a time
   for name in taken:
     busy[name.split(".")[2]] = busy.get(name.split(".")[2], 0) + 1
+  today = dict(busy)  # and those that drew on today's allowance: the running ones, and the ones that ended today
+  for name, summary in done.items():
+    if name not in taken and str(summary.get("date", "")).startswith(time.strftime("%Y-%m-%d", time.gmtime(now))):
+      today[name.split(".")[2]] = today.get(name.split(".")[2], 0) + 1
   for cell in cells(plan):
     if cell["id"] in taken:
       continue
@@ -91,10 +96,14 @@ def main():
       continue
     cell["attempt"] = 1 if before is None else before.get("attempt", 1) + 1
     key = cell["id"].split(".")[2]
-    if len(picked) >= free or busy.get(key, 0) >= cell["model"].get("limit", 99):
+    if (
+        len(picked) >= free
+        or busy.get(key, 0) >= cell["model"].get("limit", 99)
+        or today.get(key, 0) >= cell["model"].get("per_day", 99)
+    ):
       waiting += 1
       continue
-    busy[key] = busy.get(key, 0) + 1
+    busy[key], today[key] = busy.get(key, 0) + 1, today.get(key, 0) + 1
     commit = git("-c", "user.name=runs", "-c", "user.email=runs@users.noreply.github.com",
                  "commit-tree", EMPTY_TREE, "-m", f"{cell['id']} try {lost.get(cell['id'], 0) + 1}")
     pushed = subprocess.run(["git", "push", "-q", "origin", f"+{commit}:refs/runs/claim/{cell['id']}"], check=False)
