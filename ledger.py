@@ -40,14 +40,20 @@ LIMIT = 5_000  # characters of findings one report carries
 
 
 def wanted(brief: str) -> dict[str, str] | None:
-  """The requirements register the brief asks for: {"name": file name or "", "sheet": sheet name or ""}, or None."""
+  """The requirements register the brief asks for, or None.
+
+  Returns:
+    {"name": file name or "", "sheet": sheet name or "", "clause": "" when the brief never speaks of clauses}. Then
+    its columns are its own (id, requirement, source, ...), and none is asked for that it does not name.
+  """
+  clause = "yes" if re.search(r"clause", brief, re.I) else ""
   names = [m for m in FILE.finditer(brief) if not OTHER.search(m.group(1))]
   for m in sorted(names, key=lambda m: not SUBJECT.search(m.group(1))):
     if SUBJECT.search(brief[max(0, m.start() - 300) : m.end() + 500]):
-      return {"name": m.group(1).split("/")[-1], "sheet": ""}
+      return {"name": m.group(1).split("/")[-1], "sheet": "", "clause": clause}
   m = SHEET.search(brief)
   if m and SUBJECT.search(brief[m.start() : m.end() + 300]):
-    return {"name": "", "sheet": "register"}
+    return {"name": "", "sheet": "register", "clause": clause}
   return None
 
 
@@ -165,8 +171,11 @@ COLUMNS = (("doc", r"document|^doc\b|^source"), ("clause", r"clause|section|para
 
 
 def rows_of(tabs, sheet):
-    """The register's rows as dicts with doc, clause, value, unit, text and the row number a person would see."""
-    best = []
+    """The register's rows as dicts with doc, clause, value, unit, text and the row number a person would see.
+
+    Where the brief never speaks of clauses, one source column is enough: such a row has "whole" set.
+    """
+    best, own = [], not A.get("clause", "yes")
     for name, rows in tabs:
         if sheet and sheet not in name.lower():
             continue
@@ -177,13 +186,13 @@ def rows_of(tabs, sheet):
                     if n not in cols.values() and len(cell) < 60 and re.search(rx, cell.strip().lower()):
                         cols[key] = n
                         break
-            if "doc" in cols and "clause" in cols:
+            if "doc" in cols and ("clause" in cols or own and len(cols) > 1):
                 out = []
                 for n, r in enumerate(rows[h + 1:], h + 2):
                     row = {k: (r[c].strip() if c < len(r) else "") for k, c in cols.items()}
                     row = {k: row.get(k, "") for k in ("doc", "clause", "value", "unit", "text")}
                     if row["doc"] or row["clause"]:
-                        out.append({**row, "n": n})
+                        out.append({**row, "n": n, "whole": "clause" not in cols})
                 if len(out) > len(best):
                     best = out
                 break
@@ -226,14 +235,16 @@ def find_register():
         shown = path + (" (" + inner + ")" if inner else "")
         try:
             data = zipfile.ZipFile(path).read(inner) if inner else open(path, "rb").read()
-            rows = rows_of(tables(inner or path, data), A["sheet"])
+            tabs = tables(inner or path, data)
+            rows = rows_of(tabs, A["sheet"])
         except Exception:
             A.setdefault("state", ["unreadable", shown])
             continue
         if rows:
             return shown, rows
         if want:
-            A.setdefault("state", ["empty", shown])
+            filled = any(sum(any(c.strip() for c in r) for r in rs) > 1 for _, rs in tabs)
+            A.setdefault("state", ["own" if filled and not A.get("clause", "yes") else "empty", shown])
     return None, []
 
 
@@ -409,12 +420,14 @@ def audit(rows, docs):
         several = any(not any({i, j} <= set(d["ids"]) for d in docs) for i in apart for j in apart if i < j)
         bare = re.sub(r"(?i)\bsection\s+\d\d ?\d\d ?\d\d(?:\.\d+)*", " ", r["doc"])
         joined = re.search(r"\s/\s|\bvia\b|\s\+\s", bare) and len(re.findall(r"\d", bare)) > 1
-        if several or joined or IN_DOC.search(bare) or len(clause_ids(r["clause"])) > 1:
-            marks["two"].append(r)
         for d in hits:
             cited.setdefault(d["path"], []).append(r)
         if gone and not hits:
             marks["dead"].append((r, gone[0]))
+        if r["whole"]:  # columns of the brief's own: how their cells are written is its business
+            continue
+        if several or joined or IN_DOC.search(bare) or len(clause_ids(r["clause"])) > 1:
+            marks["two"].append(r)
         if re.search(r"\d+\s*'\s*-?\s*\d|\d+\s*-\s*\d+/\d+\s*(?:\"|in\b)", r["value"]):
             marks["feet"].append(r)
         if limits_in(r["value"]) > 2:
@@ -516,7 +529,8 @@ async def look_up(
     kept: The requirements the engineer has noted during the job, as [id, text, source].
 
   Returns:
-    {"rows": 0, "state": "missing" | "empty" | "unreadable", "path"} while there is nothing to look up;
+    {"rows": 0, "state": "missing" | "empty" | "unreadable" | "own", "path"} while there is nothing to look up ("own":
+    the register has rows, in columns the brief named itself, and none of them says where a requirement comes from);
     {"rows", "path", "text", and a count for each kind of mark} otherwise; None when the check itself cannot run
     (then nobody is told anything).
   """

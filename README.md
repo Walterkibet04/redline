@@ -70,7 +70,9 @@ the trimming; set to `0` to turn it off), so each can be measured on its own. `L
 tools and is off when `REGISTER` is. With `SURVEY`, `LOOK`, `REGISTER`, `REVIEW` and `GUARD` off, the harness is the
 kit's reference loop, unchanged. `ISSUE_BY` sets when the issue reminders come (`0` for never, and no hold point
 either), `HOLD_AT` when the hold point does, `MAX_ROUNDS` how often work can be sent back, `MAX_TOKENS` the stop (`0`
-for none), and `EFFORT_PLAN` the thinking effort by phase of the job.
+for none), and `EFFORT_PLAN` the thinking effort by phase of the job. `MAX_CALLS` is off unless set: for an endpoint
+that gives so many calls a day, it tells the agent how many replies it has, and the reminders, the hold point and the
+review follow the replies as they follow the clock.
 
 `submission.yaml` allows replies of up to 64,000 tokens, thinking included; Gemini 4 Neon's own limit is 65,536. The
 thinking level stays at the loop's `high`, one step below the gateway's default for this model: the last step is

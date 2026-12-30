@@ -104,7 +104,10 @@ MAX_COST = float(os.environ.get("MAX_COST", "0"))  # dollars per task; 0 means n
 # limit is 100 million a job. This one comes first, so the job is closed properly, with room for the closing calls and
 # for calls that broke off before their usage was reported. 0 means no limit.
 MAX_TOKENS = float(os.environ.get("MAX_TOKENS", "90e6"))
-TOKENS_LATE = 0.8  # of MAX_TOKENS: from here on no review starts, and every turn says how many more there can be
+# Model calls one job may use, notes and review included, for an endpoint that gives so many a day. 0 means no limit,
+# and then the model hears nothing about it.
+MAX_CALLS = int(os.environ.get("MAX_CALLS", "0"))
+LATE = 0.8  # of MAX_TOKENS or MAX_CALLS: from here on no review starts, and every turn says how many more there can be
 
 SYSTEM = """You are the engineer responsible for one job, working in a Linux container with no internet access. Your \
 tools act inside it; bash starts in {workdir}.{mcp}
@@ -125,12 +128,15 @@ that format. In a report, give the answer first, then the basis: each figure wit
 the alternatives, throws out every one that breaks a hard limit, and keeps the best.
 7. Before you finish, open every deliverable again as the checker will.
 
-You have about {minutes} minutes; the time left is shown after the results of your tools. One reply carries about \
+You have about {minutes} minutes; the time left is shown after the results of your tools.{calls} One reply carries about \
 {limit} tokens (some {lines} lines of code): a longer tool call is cut off and lost, so write a long file in parts, or \
 with a short program that generates it.
 
 When the work is done, answer without calling a tool. Give the path of each file, the key results with units, what you \
 assumed, and anything in the documents that the client must resolve. That answer is judged together with the files."""
+
+CALLS_TEXT = """ You also have {calls} replies in all, and no more: plan the job for them, and put tool calls that do \
+not depend on each other into one reply."""
 
 LOOK_TEXT = """ Use look to see a drawing, scan or figure: the whole page first, then a box around the part you need. \
 Do not trust a drawing's text layer alone."""
@@ -168,6 +174,7 @@ design rests on it."""
 LEDGER_NONE = {
     "missing": "The brief asks for a requirements register ({name}), and none has been written yet.",
     "empty": "The requirements register {path} holds no row yet, or no header with a document and a clause column.",
+    "bare": "The requirements register {path} holds no row yet.",
     "unreadable": "The requirements register {path} cannot be opened as the file its name says it is. Write it again.",
 }
 
@@ -415,7 +422,7 @@ class Desk(Plain):
     self.recent: list[str] = []  # the last few calls and what they returned, to notice a loop
     self.returns: list[str] = []  # what the last few calls returned, whatever was asked
     self.cut_run = 0  # tool calls in a row that were cut off at the output limit
-    self.spent, self.tokens = 0.0, 0.0
+    self.spent, self.tokens, self.calls = 0.0, 0.0, 0
     if LOOK:
       self.tools.append(LOOK_TOOL)
 
@@ -427,11 +434,17 @@ class Desk(Plain):
     if tool_choice != "none" or not GUARD or not reply.calls or base.visible(reply.text):
       return reply
     await self.report(reply)
+    self.book(reply)
     await self.session.log("asked for text, and a tool was called: asked once more")
     return await super().stream([*messages, {"role": "user", "content": PLAIN_TEXT}], tool_choice, reserve, head)
 
   async def record(self, reply: base.Reply) -> None:
     await super().record(reply)
+    self.book(reply)
+
+  def book(self, reply: base.Reply) -> None:
+    """Counts one answered call and its tokens against what the job may use."""
+    self.calls += 1
     usage = reply.usage
     if usage is None:  # an endpoint that reports nothing: the conversation's own size has to do
       self.tokens += self.prompt_tokens
@@ -439,14 +452,20 @@ class Desk(Plain):
       parts = (usage.prompt_tokens or 0) + (usage.completion_tokens or 0)
       self.tokens += max(parts, getattr(usage, "total_tokens", 0) or 0)
 
-  def tokens_late(self) -> bool:
-    return bool(MAX_TOKENS) and self.tokens >= TOKENS_LATE * MAX_TOKENS
+  def running_out(self) -> bool:
+    """Whether most of the job's model tokens or calls are used."""
+    return bool(MAX_TOKENS and self.tokens >= LATE * MAX_TOKENS or MAX_CALLS and self.calls >= LATE * MAX_CALLS)
+
+  def calls_left(self) -> int:
+    """How many more turns the job's model calls allow; the last call is kept for the closing answer."""
+    return max(0, MAX_CALLS - 1 - self.calls)
 
   def turns_left(self) -> str:
-    """Said under every turn's results once the job's model tokens are running out."""
-    if not self.tokens_late():
+    """Said under every turn's results once the job's model tokens or calls are running out."""
+    if not self.running_out():
       return ""
-    turns = max(0, int((MAX_TOKENS - self.tokens) // max(self.prompt_tokens, 1)))
+    turns = max(0, int((MAX_TOKENS - self.tokens) // max(self.prompt_tokens, 1))) if MAX_TOKENS else MAX_CALLS
+    turns = min(turns, self.calls_left()) if MAX_CALLS else turns
     return f"\n[about {turns} more turns fit in what this job may use: finish within them, the deliverable first]"
 
   async def report(self, reply: base.Reply) -> None:
@@ -654,6 +673,9 @@ class Desk(Plain):
       if MAX_TOKENS and self.tokens >= MAX_TOKENS:
         await self.session.log(f"{self.tokens / 1e6:.1f} million model tokens used, the limit for one job")
         return None
+      if MAX_CALLS and not self.calls_left():
+        await self.session.log(f"{self.calls} model calls used: the last one is for the closing answer")
+        return None
       self.pace()
       try:
         reply = await self.complete(head=head, reserve=max(self.finish_margin, until))
@@ -700,7 +722,8 @@ class Desk(Plain):
         self.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
       left = self.session.time_left()
       if left is not None:
-        self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
+        more = f" and {self.calls_left()} replies" if MAX_CALLS else ""
+        self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes{more} left]"
       self.messages[-1]["content"] += await self.tick() + self.turns_left()
       self.show_pictures()
       if self.order:
@@ -762,7 +785,8 @@ class Reviewer(Desk):
             ),
         },
     ]
-    text = await self.work(REVIEW_TURNS, until)
+    # Half of the calls left at most: the engineer needs the others to put right what the review finds.
+    text = await self.work(min(REVIEW_TURNS, max(2, self.calls_left() // 2)) if MAX_CALLS else REVIEW_TURNS, until)
     if text is None:
       self.messages.append({"role": "user", "content": "Time is up. Give your JSON list of findings now."})
       try:
@@ -844,6 +868,7 @@ class Redline(Desk):
                 workdir=session.workdir,
                 mcp=mcp,
                 minutes=int(left / 60) if left else "unlimited",
+                calls=CALLS_TEXT.format(calls=MAX_CALLS) if MAX_CALLS else "",
                 limit=self.output_ceiling,
                 lines=self.part_lines(),
                 look=LOOK_TEXT if LOOK else "",
@@ -856,7 +881,7 @@ class Redline(Desk):
     for turn in range(MAX_ROUNDS + 1):
       answer = await self.insist(await self.work())
       if answer is None:
-        out = MAX_TOKENS and self.tokens >= MAX_TOKENS
+        out = MAX_TOKENS and self.tokens >= MAX_TOKENS or MAX_CALLS and not self.calls_left()
         return await self.close("This job has used all it may." if out else "Time is almost up.")
       session.final_message = answer or session.final_message
       marks, sheet = await self.mark_up(answer, last=turn == MAX_ROUNDS)
@@ -949,7 +974,8 @@ class Redline(Desk):
     left = self.session.time_left()
     minutes = 0.0 if left is None or not self.budget else 1 - left / self.budget
     tokens = self.tokens / MAX_TOKENS if MAX_TOKENS else 0.0
-    used = max(minutes, tokens)
+    calls = self.calls / MAX_CALLS if MAX_CALLS else 0.0
+    used = max(minutes, tokens, calls)
     hold = self.held > 0 or self.hold_due(used, left)
     if not hold:
       if self.reminded >= len(ISSUE_BY):
@@ -965,7 +991,9 @@ class Redline(Desk):
         return RELEASED.format(path=path)
       return ""
     clock = f"{self.turns} turns in"
-    if tokens > minutes:
+    if calls > max(minutes, tokens):
+      clock += f", {self.calls} of {MAX_CALLS} replies used"
+    elif tokens > minutes:
       clock += f", {tokens:.0%} of the model tokens this job may use spent"
     elif self.budget and left is not None:
       clock += f", {int((self.budget - left) // 60)} of about {int(self.budget // 60)} minutes used"
@@ -973,7 +1001,7 @@ class Redline(Desk):
       return await self.hold(clock[0].upper() + clock[1:], path, state)
     self.reminded += 1
     await self.session.log(
-        f"turn {self.turns}, {minutes:.0%} of the time and {tokens:.0%} of the tokens used, and {path}"
+        f"turn {self.turns}, {minutes:.0%} of the time and {max(tokens, calls):.0%} of the tokens or calls used, and {path}"
         f" {self.words(state)}: reminder {self.reminded}"
     )
     how = ""
@@ -992,6 +1020,8 @@ class Redline(Desk):
     if not self.holds and (self.turns >= HOLD_AT[0] or used >= HOLD_AT[1]):
       return True
     if MAX_TOKENS and MAX_TOKENS - self.tokens < HOLD_PACE * self.prompt_tokens:
+      return True
+    if MAX_CALLS and self.calls_left() <= HOLD_PACE:
       return True
     if left is None or len(self.paces) < 3:
       return False
@@ -1076,7 +1106,12 @@ class Redline(Desk):
     if found is None:
       return ""
     if not found["rows"]:
+      if found.get("state") == "own":
+        await self.session.log("register handed in: in columns of the brief's own, not looked up")
+        return ""
       state = found.get("state") if found.get("state") in LEDGER_NONE else "missing"
+      if state == "empty" and not self.ledger.get("clause"):
+        state = "bare"
       await self.session.log(f"register handed in: {state}")
       return LEDGER_NONE[state].format(name=self.ledger_name(), path=found.get("path"))
     counts = ", ".join(f"{k} {v}" for k, v in found.items() if isinstance(v, int) and v)
@@ -1139,11 +1174,11 @@ class Redline(Desk):
       sheet.append(traced)
     self.traced = traced
     left = self.session.time_left()
-    late = self.tokens_late() or (left is not None and left <= self.finish_margin + 2 * MIN_ROUND_SEC)
+    late = self.running_out() or (left is not None and left <= self.finish_margin + 2 * MIN_ROUND_SEC)
     if REVIEW and not last and not late:
       await self.stash("before-review")
       reviewer = Reviewer(self.session)
-      reviewer.tokens = self.tokens  # one count for the job, whoever is at the desk
+      reviewer.tokens, reviewer.calls = self.tokens, self.calls  # one count for the job, whoever is at the desk
       try:
         findings = await reviewer.review(
             self.session.instruction, self.register, "\n".join(files), answer, handed_in=bool(self.ledger)
@@ -1151,7 +1186,7 @@ class Redline(Desk):
       except Exception as exc:  # pylint: disable=broad-exception-caught
         await self.session.log(f"the review broke off ({type(exc).__name__}: {str(exc)[:200]}): the work stands without it")
         findings = []
-      self.spent, self.tokens = self.spent + reviewer.spent, reviewer.tokens
+      self.spent, self.tokens, self.calls = self.spent + reviewer.spent, reviewer.tokens, reviewer.calls
       await self.unstash("before-review")  # the reviewer changes nothing, whatever it did
       must = sum(f["severity"].lower() == "must" for f in findings)
       await self.session.log(f"review: {len(findings)} findings, {must} of them must be fixed")
