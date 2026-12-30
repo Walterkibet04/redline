@@ -130,50 +130,37 @@
     "SEES": "0"
    }
   },
-  "ovhflash": {
+  "glm53": {
    "kind": "hosted",
-   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
-   "rpm": 2,
+   "url": "https://openrouter.ai/api/v1",
+   "key": "OPENROUTER_API_KEY",
+   "rpm": 18,
    "limit": 1,
-   "alias": "deepseek-v4.1-flash",
-   "slug": "DeepSeek-V4.1-Flash-1017",
+   "per_day": 1,
+   "calls": 48,
+   "wait": 45,
+   "alias": "glm-5.3",
+   "slug": "z-ai/glm-5.3:free",
+   "price": [
+    0,
+    0,
+    0
+   ],
+   "rename": {
+    "max_completion_tokens": "max_tokens"
+   },
+   "add": {
+    "provider": {
+     "zdr": true,
+     "data_collection": "deny"
+    }
+   },
+   "drop": [
+    "reasoning_details"
+   ],
    "env": {
-    "COMPACT_AT_TOKENS": "45000",
-    "MAX_OUTPUT_TOKENS": "16000",
-    "RESULT_CHARS": "12000",
-    "REASONING_EFFORT": "high",
-    "MAX_TOKENS": "15e6"
-   }
-  },
-  "ovhqwen": {
-   "kind": "hosted",
-   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
-   "rpm": 2,
-   "limit": 1,
-   "alias": "qwen3.5-397b",
-   "slug": "Qwen3.5-397B-A17B",
-   "env": {
-    "COMPACT_AT_TOKENS": "45000",
-    "MAX_OUTPUT_TOKENS": "16000",
-    "RESULT_CHARS": "12000",
-    "REASONING_EFFORT": "high",
-    "MAX_TOKENS": "15e6"
-   }
-  },
-  "ovhoss": {
-   "kind": "hosted",
-   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
-   "rpm": 2,
-   "limit": 1,
-   "alias": "gpt-oss-120b",
-   "slug": "gpt-oss-120b",
-   "env": {
-    "COMPACT_AT_TOKENS": "45000",
-    "MAX_OUTPUT_TOKENS": "16000",
-    "RESULT_CHARS": "12000",
-    "REASONING_EFFORT": "high",
-    "MAX_TOKENS": "15e6",
-    "SEES": "0"
+    "SEES": "0",
+    "REASONING_EFFORT": "max"
    }
   }
  },
