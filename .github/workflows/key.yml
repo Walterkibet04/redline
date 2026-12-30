@@ -3,35 +3,52 @@ name: key
 # A few minutes' check that the keys for hosted models work, and what they reach. No task data.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Models of plan/queue.json to ask, separated by spaces (all hosted ones when empty)"
+        default: ""
 
 jobs:
-  ask:
+  pick:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
-      BASETEN_API_KEY: ${{ secrets.BASETEN_API_KEY }}
+    timeout-minutes: 5
+    outputs:
+      models: ${{ steps.list.outputs.models }}
     steps:
       - uses: actions/checkout@v5
-      - name: Vertex AI in express mode
-        if: env.VERTEX_API_KEY != ''
+      - id: list
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
-          export PATH="$HOME/.local/bin:$PATH"
-          sudo chown "$USER" /mnt
-          export MODEL_API_KEY=$(openssl rand -hex 24)
-          bash ci/express.sh gemini-3.1-pro-preview gemini-3-flash-preview || true
-          kill "$(cat /mnt/proxy/proxy.pid)" || true
-      - name: The hosted open-weight models of the plan
-        if: env.BASETEN_API_KEY != ''
+          jq -c --arg only "$ONLY" '($only | split(" ") | map(select(. != ""))) as $names | [.models | to_entries[]
+            | select(.value.kind == "hosted" and (($names | length) == 0 or (.key as $k | $names | index($k) != null)))
+            | {id: .key, model: .value}] | "models=" + tojson' -r plan/queue.json | tee -a "$GITHUB_OUTPUT" | wc -c
+
+  ask:
+    needs: pick
+    if: needs.pick.outputs.models != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    name: ${{ matrix.id }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.pick.outputs.models) }}
+    env:
+      PROVIDER_KEY: ${{ secrets[matrix.model.key] }}
+      CELL: ${{ toJson(matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Three short calls
         run: |
           sudo chown "$USER" /mnt
+          printf '%s' "$CELL" > /tmp/cell.json
+          name=$(python3 ci/cell.py get /tmp/cell.json model.key)
+          [ -z "$name" ] || [ -n "$PROVIDER_KEY" ] || { echo "no $name secret: nothing to ask"; exit 0; }
           export MODEL_API_KEY=$(openssl rand -hex 24)
-          python3 ci/limits.py
-          for name in $(jq -r '.models | to_entries[] | select(.value.kind == "hosted") | .key' plan/queue.json); do
-            python3 ci/limits.py "$name" /tmp/cell.json
-            bash ci/hosted.sh /tmp/cell.json || echo "$name: not usable"
-            tail -4 /mnt/proxy/proxy.log
-            kill "$(cat /mnt/proxy/proxy.pid)" || true
-            sleep 1
-          done
+          python3 ci/limits.py /tmp/cell.json
+          code=0
+          REASONING_EFFORT=$(python3 ci/cell.py get /tmp/cell.json model.env.REASONING_EFFORT) \
+            bash ci/hosted.sh /tmp/cell.json || code=$?
+          tail -4 /mnt/proxy/proxy.log
+          exit $code
