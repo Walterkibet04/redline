@@ -1,0 +1,15 @@
+## Final report
+
+**Deliverable status: `output/submission.zip` was NOT written to disk.** The engineering analysis was completed and validated, but the file-writing script failed on each of its last three runs on trivial API errors (a JSON key name, a `%d` format on a string key, and finally `ezdxf.units.FEET` not existing in this ezdxf build), and the reply budget ran out before the zip was produced. A run with no file on disk scores zero, so nothing below earns credit as a submission — I report it as the work product and for the record.
+
+### What the analysis established (all in `/filesystem/.../work/`: `geom.py`, `fea.py`, `spec.py`, `design.py`, `drifts.py`, `final3.py`, `state.json`)
+
+**Governing documents** (per T-118, 01 Aug 2026): EOR-DC-RD-01 **Rev 2** (Rev 1 withdrawn), LAT-2026-003 Rev 1, SNOW-2026-014 Rev 0 (pg = 63 psf), geometry of record = **DC2-A-STR model Rev C** / M-401 Rev C / A-201 Rev C (A-201 Rev B's SCR-N position withdrawn), UFC 3-301-01 overlay, Nordeck B-36 catalogue, CP-RD-2026 cost plan. **16 gage is unavailable** (14-week mill order vs the 9-week release-to-site allowance in OBD §5).
+
+**Basis:** pf = 43.66 psf (Ce 0.90, Ct 1.00, Is 1.10), γ = 22.19 pcf, hb = 1.968 ft; Lr = 20 psf unreduced on the deck; qh = 29.93 psf, a = 12.8 ft; C&C net uplift 101.2 / 74.2 / 47.3 / 32.3 psf; W_seis = 18 + 0.20·43.66 = **26.73 psf** → W = 1,154.8 kip, Cs = 0.1692, **Fpx = 195.4 kip**; wind 118.0 / 152.0 kip. Max drift surcharge 104.3 psf (MEP-PH-1 west face, leeward, wind from east); governing drifts: MEP-PH-1 W 104.3 psf over 18.8 ft; SCR-N S 89.5 over 16.1; north parapet 34.0 over 12.3 (from inner face y = 179.33); RTU-1 E 98.2 over 17.7.
+
+**In-plane model** (as LAT §7.1 describes: coupled pure-shear panels 6 ft × 30 ft at the deck's G', axial bars EA 87,580 / 221,850 / 74,240 kip, each braced frame as a spring of k/2 at its two column lines, openings as holes, accidental torsion as a plan couple): regularising springs carry 0.02–0.03 % of the force (≪ 2 %); max shear 993 plf (S08), deflection 0.89 in (limit 1.60), chord 29.6 kip (limit 38), collector 43.5 kip in S10 with Ω₀ = 2.0 (limit 58); classification **semi-rigid** (0.89 in < 2 × 0.77 in).
+
+**Design adopted (all checks pass, D/C ≤ 0.90):** two zones, two gages, one pattern (36/9, SCREW-10, 5 per span), nine rectangles — **DZ-18** (18 gage: 30 ft perimeter band + four interior strips + all drift areas; gravity 159.6 ≤ 177 psf, shear 993 ≤ 1,226 plf, uplift 101.2 ≤ 126.1 psf) and **DZ-22** (22 gage central block x 66–180, y 60–114, drift-free: 83.6 ≤ 106 psf, 302 ≤ 819 plf, 32.3 ≤ 80.0 psf). Installed cost ≈ **USD 235,200**; BOM 36,036 sf 18 gage + 6,156 sf 22 gage, 21,096 fasteners, 11,720 sidelap connectors.
+
+**For the client/EOR:** (1) deck bearing at interior joists is 1.25 in per sheet (2.5 in shared) — less than the 1.5 in minimum of criteria 10.6 and joist note N1; (2) the collector splice margin (43.5 of 58 kip) narrows if the deck is stiffened further; (3) parapet inner face taken at y = 179.33 ft from the model's 8 in envelope.
