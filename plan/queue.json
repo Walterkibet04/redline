@@ -137,7 +137,7 @@
    "rpm": 18,
    "limit": 1,
    "per_day": 1,
-   "calls": 46,
+   "calls": 50,
    "alias": "glm-5.3",
    "slug": "z-ai/glm-5.3:free",
    "price": [
@@ -159,10 +159,9 @@
    ],
    "env": {
     "SEES": "0",
-    "REASONING_EFFORT": "max",
-    "MAX_CALLS": "43",
-    "COMPACT_AT_TOKENS": "300000",
-    "MAX_OUTPUT_TOKENS": "40000"
+    "REASONING_EFFORT": "high",
+    "MAX_CALLS": "47",
+    "COMPACT_AT_TOKENS": "300000"
    },
    "busy_is_free": true
   }
@@ -526,11 +525,7 @@
   {
    "name": "s",
    "tasks": [
-    "roof-deck-design",
-    "seismic-diaphragm-shear",
-    "frame-extension-method",
-    "wind-diaphragm-shear",
-    "heat-rejection-life-cycle-cost"
+    "roof-deck-design"
    ],
    "models": [
     "glm53"
@@ -540,7 +535,31 @@
    ],
    "minutes": 170,
    "publish": true,
-   "ref": "92278a00668afddb7526d2594b2f20b53e3941a6"
+   "ref": "92278a00668afddb7526d2594b2f20b53e3941a6",
+   "env": {
+    "REASONING_EFFORT": "max",
+    "MAX_CALLS": "43",
+    "MAX_OUTPUT_TOKENS": "40000"
+   }
+  },
+  {
+   "name": "t",
+   "tasks": [
+    "roof-deck-design",
+    "seismic-diaphragm-shear",
+    "frame-extension-method",
+    "heat-rejection-life-cycle-cost",
+    "wind-diaphragm-shear"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "minutes": 170,
+   "publish": true,
+   "ref": "809864534cce5168940034de1996197c1f28bfcf"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
