@@ -74,7 +74,7 @@
     1.0,
     0.005
    ],
-   "budget": 0.6,
+   "budget": 0.38,
    "env": {
     "COMPACT_AT_TOKENS": "45000",
     "MAX_OUTPUT_TOKENS": "16000",
@@ -508,6 +508,30 @@
    "minutes": 270,
    "publish": true,
    "ref": "1530ddad9ef6c8cf13b3405617580a41e7cdd6e8"
+  },
+  {
+   "name": "r",
+   "tasks": [
+    "roof-deck-design"
+   ],
+   "models": [
+    "dsflash"
+   ],
+   "configs": [
+    "full"
+   ],
+   "minutes": 270,
+   "publish": true,
+   "env": {
+    "COMPACT_AT_TOKENS": "90000",
+    "RESULT_CHARS": "20000",
+    "MAX_TOKENS": "14e6",
+    "ISSUE_BY": "35,0.35;50,0.5",
+    "HOLD_AT": "70,0.6",
+    "MAX_ROUNDS": "1",
+    "REVIEW_TURNS": "8"
+   },
+   "ref": "da463bb5e5562d7294d0dee5017aa398af4dc4f8"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
