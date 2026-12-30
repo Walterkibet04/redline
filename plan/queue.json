@@ -59,6 +59,76 @@
    "alias": "gemini-3.1-pro-preview",
    "limit": 3,
    "env": {}
+  },
+  "dsflash": {
+   "kind": "hosted",
+   "url": "https://inference.baseten.co/v1",
+   "key": "BASETEN_API_KEY",
+   "rpm": 15,
+   "tpm": 100000,
+   "limit": 1,
+   "alias": "deepseek-v4.1-flash",
+   "slug": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "price": [
+    0.25,
+    1.0,
+    0.005
+   ],
+   "budget": 1.5,
+   "env": {
+    "COMPACT_AT_TOKENS": "45000",
+    "MAX_OUTPUT_TOKENS": "16000",
+    "RESULT_CHARS": "12000",
+    "REASONING_EFFORT": "high",
+    "MAX_TOKENS": "15e6"
+   }
+  },
+  "glm52": {
+   "kind": "hosted",
+   "url": "https://inference.baseten.co/v1",
+   "key": "BASETEN_API_KEY",
+   "rpm": 15,
+   "tpm": 100000,
+   "limit": 1,
+   "alias": "glm-5.2",
+   "slug": "zai-org/GLM-5.2",
+   "price": [
+    1.4,
+    4.4,
+    0.14
+   ],
+   "budget": 4,
+   "env": {
+    "COMPACT_AT_TOKENS": "45000",
+    "MAX_OUTPUT_TOKENS": "16000",
+    "RESULT_CHARS": "12000",
+    "REASONING_EFFORT": "high",
+    "MAX_TOKENS": "12e6"
+   }
+  },
+  "gptoss120": {
+   "kind": "hosted",
+   "url": "https://inference.baseten.co/v1",
+   "key": "BASETEN_API_KEY",
+   "rpm": 15,
+   "tpm": 100000,
+   "limit": 1,
+   "alias": "gpt-oss-120b",
+   "slug": "openai/gpt-oss-120b",
+   "price": [
+    0.1,
+    0.5,
+    0.1
+   ],
+   "budget": 1.5,
+   "env": {
+    "COMPACT_AT_TOKENS": "45000",
+    "MAX_OUTPUT_TOKENS": "16000",
+    "RESULT_CHARS": "12000",
+    "REASONING_EFFORT": "high",
+    "MAX_TOKENS": "12e6",
+    "SEES": "0"
+   }
   }
  },
  "configs": {

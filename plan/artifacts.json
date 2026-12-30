@@ -1,20 +1,21 @@
 {
  "runs": [
-  "g.cooling-water-flush-plan.gemma.redline.1",
+  "p.cooling-water-flush-plan.gemma.redline.1",
   "g.data-center-site-model.gemma.redline.1",
-  "g.data-hall-device-takeoff.gemma.redline.1",
+  "p.data-hall-device-takeoff.gemma.redline.1",
   "g.data-hall-mep-routing.gemma.redline.1",
   "j.emergency-spillway-check.gemma.redline.1",
-  "j.engineers-estimate-check.gemma.redline.1",
-  "k.eor-review-corrections.gemma.redline.1",
-  "k.foundation-strategy.gemma.redline.1",
-  "g.frame-extension-method.gemma.redline.1",
+  "o.engineers-estimate-check.gemma.redline.1",
+  "p.eor-review-corrections.gemma.redline.1",
+  "p.foundation-strategy.gemma.redline.1",
+  "p.frame-extension-method.gemma.redline.1",
+  "p.heat-rejection-life-cycle-cost.gemma.redline.1",
   "h.landscape-sheet-revision.gemma.redline.1",
-  "j.les-mesh-resolution.gemma.redline.1",
-  "k.lv-cable-sizing.gemma.redline.1",
-  "g.mv-conveyance-study.gemma.redline.1",
-  "g.roof-deck-design.gemma.redline.1",
-  "g.seismic-diaphragm-shear.gemma.redline.1",
-  "g.wind-diaphragm-shear.gemma.redline.1"
+  "o.les-mesh-resolution.gemma.redline.1",
+  "p.lv-cable-sizing.gemma.redline.1",
+  "p.mv-conveyance-study.gemma.redline.1",
+  "p.roof-deck-design.gemma.redline.1",
+  "p.seismic-diaphragm-shear.gemma.redline.1",
+  "p.wind-diaphragm-shear.gemma.redline.1"
  ]
 }
