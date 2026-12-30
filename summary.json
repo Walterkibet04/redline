@@ -1,0 +1,22 @@
+{
+  "id": "own.job.gemini-4-hydrogen.3",
+  "task": "own-job",
+  "model": "gemini-4-hydrogen",
+  "switches": "",
+  "result": "0 of 3 checks pass",
+  "used": {
+    "calls": 5,
+    "prompt_tokens": 29131,
+    "cached_tokens": 0,
+    "completion_tokens": 6158,
+    "cost": 0.0,
+    "waited_seconds": 0,
+    "busy_answers": 8,
+    "broken_off": 3,
+    "refused": 0,
+    "sent": 18
+  },
+  "wall_minutes": 45.1,
+  "commit": "35c98c3b825fdf250d7c7fce640c0e8bd591a817",
+  "attempt": 1
+}
