@@ -1,0 +1,98 @@
+{
+ "2027-01-01": [
+  {
+   "what": "memo",
+   "model": "gemini-4-hydrogen",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  },
+  {
+   "what": "memo",
+   "model": "gemini-helium",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "what": "memo",
+   "model": "gemini-3.8-flash",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  }
+ ],
+ "2027-01-02": [
+  {
+   "what": "memo",
+   "model": "gemini-4-hydrogen",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "what": "memo",
+   "model": "gemini-helium",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  },
+  {
+   "what": "memo",
+   "model": "gemini-3.8-flash",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  }
+ ],
+ "2027-01-03": [
+  {
+   "what": "memo",
+   "model": "gemini-4-hydrogen",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  },
+  {
+   "what": "memo",
+   "model": "gemini-3.8-flash",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  }
+ ],
+ "2027-01-04": [
+  {
+   "what": "memo",
+   "model": "gemini-4-hydrogen",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "what": "memo",
+   "model": "gemini-helium",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  },
+  {
+   "what": "memo",
+   "model": "gemini-3.8-flash",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  }
+ ]
+}
