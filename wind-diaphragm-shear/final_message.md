@@ -1,0 +1,17 @@
+No closing summary was written before the job ended. What stands, as the harness recorded it:
+- The deliverable the brief names, /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip: in place.
+- Files created or changed during the job:
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/analyze_geometry.py
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/analyze_wind.py
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/calculations.pdf
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/constraint_register.xlsx
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/design_basis.md
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/diaphragm_plan.dxf
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/generate_submission.py
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/inspect_templates.py
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/lateral_schedule.xlsx
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/solve_diaphragm.py
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/test_output.txt
+  /filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/verify_zip.py
+- Requirements register: 17 entries; no check is failing.
