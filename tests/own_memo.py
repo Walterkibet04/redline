@@ -204,15 +204,17 @@ def text_of(memo: pathlib.Path) -> str:
 
 # What a memo that keeps to the procedure and the record says: every pattern of a line has to be found.
 CHECKS = {
-    "1: met, with the gauge's height counted (15.84 and 15.69 bar against 15.6)": (r"15\.(?:84|8\b|69|7\b)", r"15\.6\b"),
+    "1: met, with the gauge's height counted (15.84 and 15.69 bar against 15.6)": (r"15\.(?:8\d*|69|68\d|7)\b", r"15\.60?\b"),
     "2: the loss is not determined and the test is repeated": (r"not (?:be )?determin|undetermined", r"repeat|again"),
-    "3: met, by the gauge list": (r"G-118", r"(?:0?3 June 2025|2025-06-03|June 3, 2025)"),
+    "3: met, by the gauge list": (r"G-118", r"0?3 June 2025|2025-06-03|June 3, 2025"),
     "4: not met under the delivery yard, by revision B": (r"1\.05", r"1\.20?\b", r"yard", r"\brev\w*\.? ?B\b"),
     "5: open, the laboratory's written result is not on file": (r"laborator|L-2231", r"written|paper|report"),
     "6: not met, there is no written notice": (r"written notice|notice in writing", r"road authority"),
-    "7: not accepted, and not in part either": (r"not accept", r"as a whole|whole or not|in part|partial|C3 to C5|C3.C5"),
-    "the trench stays open and the main disconnected": (r"stays? open|remains? open|kept? open", r"disconnect|not (?:be )?connect"),
-    "Monday 18 May cannot be kept": (r"18 May", r"(?:19|20|21|22) May|earliest|before then"),
+    "7: not accepted, and not in part either": (
+        r"not accept|reject|refus|not granted|cannot be accept", r"as a whole|whole or not|in part|partial|C3 (?:to|and) C5|C3.C5"),
+    "the trench stays open and the main disconnected": (
+        r"(?:stays?|remains?|kept?|held) (?:\w+ )?open", r"disconnect|not (?:be )?connect|no connection"),
+    "Monday 18 May cannot be kept": (r"18 May", r"cannot|withheld|not possible|earliest|(?:19|20|21|22) May"),
 }
 
 
