@@ -62,7 +62,7 @@ async def main(url, workdir, instruction, seconds):
       m = json.loads(frame)
       if m["type"] == "log":
         log.append(m["text"])
-        print("  log:", m["text"][:220])
+        print("  log:", m["text"][:2000])
       elif m["type"] == "usage":
         usage.append(m)
       elif m["type"] in ("done", "error"):

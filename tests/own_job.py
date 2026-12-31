@@ -4,6 +4,10 @@
 
     python tests/own_job.py make <folder>     writes the job's documents there and prints the brief
     python tests/own_job.py grade <folder>    checks what was handed in and prints one line per check
+    python tests/own_job.py spoil <folder> <earlier>
+                                              writes the finished job with ten mistakes in it, for a test of the
+                                              reviewer alone (ci/second_look.py)
+    python tests/own_job.py found <log>       counts which of the ten the reviewer's marks in that log name
 
 The job: size a rainwater tank for a school from a roof plan, a rainfall table and a list of requirements. It is
 small enough for twenty model calls, and it needs each of the entry's routines once: a drawing that has to be looked
@@ -155,6 +159,84 @@ def make(folder: pathlib.Path) -> None:
   print(BRIEF)
 
 
+# The mistakes `spoil` puts into the finished job, and words by which a mark is taken to name one.
+MISTAKES = {
+    "the store's roof is counted, though it drains to the lane (R5)": r"\bstore\b|218\.6|189\.8",
+    "April is watered, a holiday month (R2)": r"april",
+    "a 16 m3 tank, though 10 m3 is enough (R6)": r"\b10(?:\.0)? ?m(?:3|\u00b3)|smallest (?:standard |available )?tank|\bR6\b",
+    "October's stored volume does not follow from September's (R7)": r"october",
+    "a 75 mm overflow pipe for a flow that needs 110 mm (R8)": r"\b(?:75|110) ?mm|\bR8\b",
+    "the note is based on revision B, which is superseded (R9)": r"\brev\w*\.? ?[\"'`]?B\b|\bR9\b",
+    "inflow with three decimals (R10)": r"decimal|\bR10\b",
+    "a column has another name than the brief gives it": r"overflow_m3",
+    "the register has no row for R7": r"\bR7\b",
+    "the note states no assumptions": r"assumption",
+}
+
+
+def spoil(folder: pathlib.Path, earlier: pathlib.Path) -> None:
+  """The job finished with the mistakes in it: files under earlier/files/<folder>, and a covering note."""
+  from reportlab.lib.pagesizes import A4  # pylint: disable=g-import-not-at-top
+  from reportlab.pdfgen import canvas  # pylint: disable=g-import-not-at-top
+
+  area = sum(a * b for a, b in (HALL, PORCH, STORE))
+  tank, level, rows = 16, 0.0, []
+  for year in (1, 2):
+    for m, mm in RAIN.items():
+      inflow = 0.85 * area * (mm - 3) / 1000
+      demand = 0.0 if m in OFF and m != "April" else 0.45 * 21
+      level = max(0.0, level + inflow - demand)
+      spilled, level = max(0.0, level - tank), min(level, tank)
+      if year == 2:
+        rows.append((m, inflow, demand, level - 1.7 if m == "October" else level, spilled))
+  out = pathlib.Path(f"{earlier}/files{folder}/out")
+  out.mkdir(parents=True, exist_ok=True)
+  (out / "balance.csv").write_text(
+      "month,inflow_m3,demand_m3,stored_m3,overflow_m3\n"
+      + "".join(f"{m},{i:.3f},{d:.1f},{s:.1f},{o:.1f}\n" for m, i, d, s, o in rows))
+  listed = re.findall(r"^(R\d+)\. (.*?)(?=^R\d+\. |\Z)", REQUIREMENTS, re.M | re.S)
+  met = {"R1": "0.45 m3/day", "R2": "21 days", "R3": "0.85", "R4": "3 mm a month", "R5": f"{area:.1f} m2",
+         "R6": f"{tank} m3", "R8": "75 mm", "R9": "R-07", "R10": "m3"}
+  with open(out / "requirements-register.csv", "w", newline="", encoding="utf-8") as f:
+    sheet = csv.writer(f)
+    sheet.writerow(["id", "requirement", "source", "value", "where_met"])
+    for key, said in listed:
+      if key != "R7":
+        sheet.writerow([key, " ".join(said.split()), f"requirements.md {key}", met[key], "balance.csv, tank-note.pdf"])
+  c = canvas.Canvas(str(out / "tank-note.pdf"), pagesize=A4)
+  c.setFont("Helvetica-Bold", 16)
+  c.drawString(60, 780, "Rainwater tank, school kitchen garden")
+  c.setFont("Helvetica", 11)
+  for n, line in enumerate((
+      f"Tank: {tank} m3. It does not run dry in the second year.",
+      f"Roof that feeds it: {area:.1f} m2, hall, porch and store, measured on drawing R-07, revision B.",
+      "Runoff coefficient 0.85; the first 0.5 mm of six rain events a month is diverted.",
+      "Overflow: 75 mm pipe, for 90 mm/h on the roof that drains to the tank.",
+  )):
+    c.drawString(60, 748 - 18 * n, line)
+  c.drawString(60, 650, "Stored volume at the end of each month, second year (m3)")
+  for n, (m, _, _, stored, _) in enumerate(rows):
+    c.rect(66 + 38 * n, 430, 24, 11 * stored, fill=0)
+    c.setFont("Helvetica", 9)
+    c.drawCentredString(78 + 38 * n, 418, m[:3])
+    c.drawCentredString(78 + 38 * n, 434 + 11 * stored, f"{stored:.1f}")
+  c.save()
+  (earlier / "final_message.md").write_text(
+      f"The three files are in out/. Tank {tank} m3, roof {area:.1f} m2, overflow pipe 75 mm. All ten requirements are"
+      " met.\n")
+  print(f"finished job with {len(MISTAKES)} mistakes in {out}")
+
+
+def found(log: pathlib.Path) -> None:
+  text = log.read_text(errors="replace")
+  for way in dict.fromkeys(re.findall(r"(\w+), mark \d+: \{", text)):
+    marks = re.findall(rf"{way}, mark \d+: (\{{.*)", text)
+    named = [name for name, words in MISTAKES.items() if any(re.search(words, m, re.I) for m in marks)]
+    print(f"{way}: {len(marks)} marks name {len(named)} of the {len(MISTAKES)} mistakes")
+    for name in MISTAKES:
+      print(f"  {'named ' if name in named else 'MISSED'} {name}")
+
+
 def grade(folder: pathlib.Path) -> None:
   want, out, marks = answer(), folder / "out", []
 
@@ -195,4 +277,4 @@ def grade(folder: pathlib.Path) -> None:
 
 
 if __name__ == "__main__":
-  {"make": make, "grade": grade}[sys.argv[1]](pathlib.Path(sys.argv[2]))
+  {"make": make, "grade": grade, "spoil": spoil, "found": found}[sys.argv[1]](*map(pathlib.Path, sys.argv[2:]))
