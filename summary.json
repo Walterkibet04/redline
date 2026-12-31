@@ -1,0 +1,24 @@
+{
+  "id": "own.memo.gemini-3.8-flash.11",
+  "task": "own-memo",
+  "model": "gemini-3.8-flash",
+  "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+  "agent": "",
+  "result": "6 of 10 checks hold",
+  "used": {
+    "calls": 12,
+    "prompt_tokens": 191287,
+    "cached_tokens": 151718,
+    "completion_tokens": 19015,
+    "cost": 0.0,
+    "waited_seconds": 0,
+    "busy_answers": 7,
+    "broken_off": 0,
+    "refused": 2,
+    "sent": 19,
+    "replayed": 0
+  },
+  "wall_minutes": 11.6,
+  "commit": "cb5c1bd02563f87ad669efaedf4f030b852e2b06",
+  "attempt": 1
+}
