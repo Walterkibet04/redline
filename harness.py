@@ -36,8 +36,8 @@ import survey
 import taskbridge
 
 
-def on(name: str) -> bool:
-  return os.environ.get(name, "1").strip().lower() not in ("0", "false", "off", "no")
+def on(name: str, usual: str = "1") -> bool:
+  return os.environ.get(name, usual).strip().lower() not in ("0", "false", "off", "no")
 
 
 SURVEY, LOOK, REGISTER, REVIEW, LEDGER = (on(n) for n in ("SURVEY", "LOOK", "REGISTER", "REVIEW", "LEDGER"))
@@ -85,6 +85,8 @@ REGISTER_BY = (15, 45)  # turns after which an empty register is pointed out
 WAITS = base.RETRY_WAITS + (240,) * 9
 REVIEW_TURNS = int(os.environ.get("REVIEW_TURNS", "40"))  # model calls one review may take
 REVIEW_SHARE = 0.25  # of the time left, at most, for one review
+# Hands the reviewer the brief's rules as a numbered list, picked out by a script, to settle one by one.
+RULES = on("RULES", "0")
 MIN_ROUND_SEC = 420  # no new round starts with less time than this before the wrap-up
 IMAGE_TOKENS = 1_300  # what a picture costs in a prompt, roughly
 KEEP_IMAGES = 6  # newest pictures kept when the conversation is shortened
@@ -133,9 +135,25 @@ disagree, follow the later or the stricter one, and report the conflict.{look}{r
 5. Compute with code, never by hand, and keep the scripts. Carry units. Check each key number a second way.
 6. Produce office and CAD formats with code, so they are real files of that format. In a report, give the answer first, \
 then the basis: each figure with its document, sheet or page.
-7. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
+7. When the job is to check, verify, approve or answer something, decide as the engineer of record:
+   - The procedure, standard or clause that governs is your list. Go through it item by item: each determination it \
+asks for, each condition (also the ones that hold), each duty, with who owed it to whom and whether the record shows it \
+done.
+   - Decide on the record. Where it lacks something the rule needs, the answer is the one the rule gives for that case \
+(inconclusive, withheld, not verified, flagged, carried as it stands), with what is missing and who has to supply it. \
+An assumed or derived figure, the nearest match or a value from another reference does not replace it, not even marked \
+as indicative.
+   - Check the premise before the arithmetic: where the thing is, what has been built above, below and around it \
+since, who may authorise it, and whether each cited revision and date is the one on the document itself. Where the \
+premise fails, settle it from the record and carry it through every check that rests on it: a conflict noted in one \
+paragraph, with the rest of the work still standing on the old premise, is not settled.
+   - Settle what the rules settle; do not pass it up as a question.
+   - Say what follows: what may go ahead, what is held and until what, who has to act, what your figures leave out. \
+Whatever bears on the decision goes into the document, not only into your closing answer.
+8. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
 the alternatives, throws out every one that breaks a hard limit, and keeps the best.
-8. Before you finish, open every deliverable again as the checker will.
+9. Before you finish, open every deliverable again as the checker will. Then read the brief once more, sentence by \
+sentence, and find for each rule in it the place in the files that meets it.
 
 You have about {minutes} minutes; the time left is shown after the results of your tools.{calls} One reply carries about \
 {limit} tokens (some {lines} lines of code): a longer tool call is cut off and lost, so write a long file in parts, or \
@@ -192,20 +210,31 @@ LEDGER_REVIEW = """
 governing numbers at their source: document, clause, value. Then name the rules, table lines, corrections and caps the \
 design rests on that no row shows."""
 
+RULES_REVIEW = """
+- The brief's rules are also listed one by one, as a script picked them out. Settle every one of them, and begin your \
+list with one more object that says how: {"met": [numbers], "not_tested": [numbers]}."""
+
 REVIEWER = """You are the checking engineer. A colleague has finished a job, and nothing is issued until you have \
 marked it up. You get the brief, the requirements register and the list of delivered files. Your tools act inside the \
 same Linux container (bash starts in {workdir}, no internet).{mcp}{look}
 
 Work independently:
 - Open every deliverable, and the project documents behind the figures that matter most.
+- Go through the brief sentence by sentence. For each rule in it, however small, find the place in the files that \
+meets it, and test the file with a script where that is possible: one rule passed over can cost the whole job.
 - Work the governing numbers out again from the source documents with your own script. Do not read the colleague's \
 scripts first.
 - Look for what a register misses: a limit nobody wrote down, a superseded document used as current, a part of the \
 brief left out, a unit or rounding slip, two deliverables that disagree, a file that does not open or is in the wrong \
-place.{ledger}
+place.
+- If the job checks, verifies, approves or answers something, hold it against the governing procedure item by item. \
+Look for a determination or a condition passed over, a figure or a conclusion the record does not carry, a premise \
+nobody checked against the latest drawings and field records, or one found false and not carried through the rest, a \
+duty or a permission not followed up, a question passed up that the rules settle, and a consequence left unsaid.{ledger}{rules}
 - Do not create or change any file outside /tmp.
 
-You have about {minutes} minutes. Finish with a JSON list and nothing else. One object for each finding, worst first:
+You have about {minutes} minutes and {turns} replies: put tool calls that do not depend on each other into one reply. \
+Finish with a JSON list and nothing else. One object for each finding, worst first:
 [{{"severity": "must" or "should", "where": "file and place", "problem": "what is wrong, with your number and theirs", \
 "fix": "what to do"}}]
 Use "must" only for something you verified that breaks the brief, a code or a project document. Answer [] if the work \
@@ -783,13 +812,17 @@ class Reviewer(Desk):
     return text if self.mcp else ""
 
   async def review(
-      self, brief: str, register: Register, files: str, answer: str, handed_in: bool = False
+      self, text: str, register: Register, files: str, answer: str, handed_in: bool = False
   ) -> list[dict[str, str]]:
     mcp = await self.connect_mcp()
     left = self.session.time_left()
     until = 0 if left is None else left * (1 - REVIEW_SHARE)
     self.finish_margin = min(base.FINISH_MARGIN_SEC, (left or 1e9) / 4)
     minutes = "30" if left is None else str(max(3, int(left * REVIEW_SHARE / 60)))
+    # Half of the calls left at most: the engineer needs the others to put right what the review finds.
+    turns = min(REVIEW_TURNS, max(2, self.calls_left() // 2)) if MAX_CALLS else REVIEW_TURNS
+    rules = brief.rules(text) if RULES else []
+    listed = "## The brief's rules, one by one\n" + "\n".join(f"{n}. {r}" for n, r in enumerate(rules, 1)) + "\n\n"
     self.messages = [
         {
             "role": "system",
@@ -798,40 +831,49 @@ class Reviewer(Desk):
                 mcp=mcp,
                 look=LOOK_TEXT if LOOK else "",
                 ledger=LEDGER_REVIEW if handed_in else "",
+                rules=RULES_REVIEW if rules else "",
                 minutes=minutes,
+                turns=turns,
             ),
         },
         {
             "role": "user",
             "content": (
-                f"## Brief\n{brief}\n\n## Requirements register\n{register.table() or '(none was kept)'}\n\n"
+                f"## Brief\n{text}\n\n{listed if rules else ''}"
+                f"## Requirements register\n{register.table() or '(none was kept)'}\n\n"
                 f"## Delivered files\n{files}\n\n## The colleague's covering note\n{answer[:6000]}"
             ),
         },
     ]
-    # Half of the calls left at most: the engineer needs the others to put right what the review finds.
-    text = await self.work(min(REVIEW_TURNS, max(2, self.calls_left() // 2)) if MAX_CALLS else REVIEW_TURNS, until)
-    if text is None:
+    said = await self.work(turns, until)
+    if said is None:
       self.messages.append({"role": "user", "content": "Time is up. Give your JSON list of findings now."})
       try:
-        text = base.visible((await self.complete(tool_choice="none", reserve=30, head=None)).text)
+        said = base.visible((await self.complete(tool_choice="none", reserve=30, head=None)).text)
       except Exception as exc:  # pylint: disable=broad-exception-caught
         await self.session.log(f"review ended without findings: {str(exc)[:200]}")
         return []
-    return parse_findings(text)
+    if rules and (count := re.search(r'"met"\s*:\s*\[([^\]]*)\]\s*,\s*"not_tested"\s*:\s*\[([^\]]*)\]', said)):
+      met, untested = (len(re.findall(r"\d+", part)) for part in count.groups())
+      await self.session.log(f"the brief's rules: {met} of {len(rules)} met, {untested} not tested")
+    return parse_findings(said)
 
 
 def parse_findings(text: str) -> list[dict[str, str]]:
-  """Reads the reviewer's JSON list, forgiving a code fence or a sentence around it."""
-  for start in [m.start() for m in re.finditer(r"\[", text)]:
-    try:
-      found, _ = json.JSONDecoder().raw_decode(text[start:])
-    except ValueError:
-      continue
-    if isinstance(found, list) and all(isinstance(f, dict) for f in found):
-      return [
-          {k: str(f.get(k, "")) for k in ("severity", "where", "problem", "fix")} for f in found if f.get("problem")
-      ]
+  """Reads the reviewer's JSON list, forgiving a code fence, a sentence around it or one object that is broken."""
+  for opening in "[{":  # the list as a whole, or else what can be read of it, object by object
+    found, end = [], 0
+    for m in re.finditer(re.escape(opening), text):
+      if m.start() < end:
+        continue
+      try:
+        value, length = json.JSONDecoder().raw_decode(text[m.start() :])
+      except ValueError:
+        continue
+      end = m.start() + length
+      found += [f for f in (value if isinstance(value, list) else [value]) if isinstance(f, dict) and f.get("problem")]
+    if found:
+      return [{k: str(f.get(k, "")) for k in ("severity", "where", "problem", "fix")} for f in found]
   return []
 
 

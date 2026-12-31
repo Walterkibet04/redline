@@ -110,6 +110,32 @@ def _find(target: dict[str, str], roots: list[str]) -> str:
   return f"find {where} -type f -exec sha256sum {{}} + 2>/dev/null | cut -d' ' -f1 | sort -u"
 
 
+# Words and signs by which a sentence of a brief sets a rule, in the widest sense. Better one sentence too many: the
+# list is for a checker who settles them one by one.
+RULE = re.compile(
+    r"\b(must|shall|should|may not|cannot|never|only|no|not|none|nothing|every|each|all|any|least|most|exactly|same|"
+    r"both|within|between|without|unless|before|after|inside|outside|minimum|maximum|limit(?:ed)?|required?|requires|"
+    r"in (?:feet|metres|meters|mm|inches|kW|sf)|names?|format|columns?|sheets?|one)\b|[<>\u2264\u2265=]|\d",
+    re.I,
+)
+MOST_RULES = 120
+
+
+def rules(text: str) -> list[str]:
+  """The sentences of a brief that seem to set a rule, in their order."""
+  found = []
+  text = re.sub(r"(?s)```.*?```", " ", text)
+  for block in re.split(r"\n\s*\n|\n(?=\s*(?:[-*+\u2022]|\d+[.)])\s)|\n(?=\s*\|)", text):
+    line = " ".join(block.split())
+    if not line or line.startswith("#") or re.fullmatch(r"[\s|:\-]+", line):
+      continue
+    line = re.sub(r"^(?:[-*+\u2022]|\d+[.)])\s+", "", line)
+    for part in re.split(r"(?<=[.!?;])\s+(?=[\"'`*(\[]*[A-Za-z0-9])", line):
+      if len(part) >= 12 and RULE.search(part):
+        found.append(part.strip()[:400])
+  return found[:MOST_RULES]
+
+
 # A file's name is a claim. A checker opens a .docx as a .docx and fails on plain text saved under that name, so
 # these kinds are checked by their first bytes. Each comes with a tool that writes a real one.
 PACKED = {

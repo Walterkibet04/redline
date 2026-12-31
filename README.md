@@ -13,7 +13,7 @@ with it. An engineering office has routines against exactly that. Redline gives 
 | **Survey** | Incoming documents are logged with their revision and status | Before the model reads anything, the project folder is listed for it: sizes, pages, sheets, revision and "superseded" marks, and the tools installed |
 | **Look** | Drawings are read by eye, title block first | A PDF page or an image is rendered and shown, whole sheet first, then a box around the detail |
 | **Register** | Requirements are kept in a register | Each requirement goes in with its source and a command that checks it against the delivered files; the checks run before anything is issued |
-| **Review** | A second engineer checks before issue | A second agent gets the brief, the register and the files, but not the first one's reasoning; its marks go back to the first |
+| **Review** | A second engineer checks before issue | A second agent gets the brief, the register and the files, but not the first one's reasoning. It goes through the brief sentence by sentence and works the governing numbers out again; its marks go back to the first |
 | **Ledger** | A requirements list that leaves the office is looked up line by line | Where the brief asks for a requirements register as a deliverable, every row of the one handed in is looked up in the project documents by a script |
 
 The ledger check exists because of what good runs lose. Twelve of the 29 practice briefs want a register of the
@@ -41,7 +41,13 @@ A further set of rules comes from watching runs fail, and is about issuing the w
 - **A hold point.** A job that reads on through all three reminders is put on hold after 120 turns or 60 percent of its
   time or tokens. The agent is ordered to write the deliverable with its next call, and until the file exists what its
   calls return is cut to 1,500 characters. The hold is given up after 40 turns, so that a brief read wrongly cannot
-  block a job, and comes back once when only about five more turns fit.
+  block a job, and comes back once when only about five more turns fit. The stronger models needed it: GLM-5.3 worked on
+  through all three reminders, was put on hold after 29 of its 47 replies, and had everything handed in twelve later.
+- **Decide on the record.** Where a job checks, verifies, approves or answers something, the governing procedure is the
+  list: agent and second engineer go through it item by item, leave open what the record leaves open instead of
+  filling it in, check the premise before the arithmetic, and say what follows and for whom. On nine such jobs the
+  organisers' own run scores between 0.21 and 0.68, and hardly any of what it misses is arithmetic: half goes on
+  conclusions the record does not carry and items of the procedure passed over.
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
   Every round is kept and can be put back.
 - **A handover when the engineer writes none.** If a job ends before the model has given its closing summary, the
@@ -136,7 +142,10 @@ model would have, so the scores sit near zero in every configuration. What the r
 the same model, the same job, with and without each routine.
 
 A hosted model can take the local one's place: `ci/gateway.py` then stands between the job and the provider, keeps to
-the provider's limits, and stops a run at its budget. Only providers that keep nothing they are sent qualify.
+the provider's limits, and stops a run at its budget. Only providers that keep nothing they are sent qualify. Two were
+used: DeepSeek V4.1 Flash on one dollar of credit, and GLM-5.3 on a free plan of fifty calls a day. Fifty calls are few
+for a job, so a run can go on the next day: the model's answers are kept, sealed, and `continues` in the plan has them
+given again word for word, until the run stands where it stopped and the model takes over.
 
 One run counts per job and arm. A run that did not reach the end of the agent's time (a full disk, a failed image
 build, a lost machine) was started again, and the first run that did reach the end is the one counted.
@@ -172,10 +181,25 @@ Most of the 49 rows are one run's: its first register had one row, the look-up n
 and left out, and the next version had 32. The other gain, the three more jobs handed in, is within what single runs
 can differ by.
 
-The two models fail in opposite ways. gpt-oss hands the job back in its first turn, and what helps is refusing an
+The two small models fail in opposite ways. gpt-oss hands the job back in its first turn, and what helps is refusing an
 answer while the deliverable is missing. Gemma does not hand the job back but runs out of time with nothing
 issued, and what helps is the reminder. The write-up has the rest: where a frontier model loses its score on
 these jobs, what each routine is for, and what could not be measured without a budget.
+
+### Stronger models
+
+The roof deck job through the two hosted models, one run a row:
+
+| Model and settings | Replies | Handed in | Score |
+|---|---|---|---|
+| DeepSeek V4.1 Flash, reminders only | 191 | no | 0 |
+| DeepSeek V4.1 Flash, with the hold point, cut off by its budget | 93 | no | 0 |
+| GLM-5.3, one script for all the files, thinking at its highest level | 43 | no | 0 |
+| GLM-5.3, each file in a step of its own, thinking one level lower | 47 | yes | 0.326 |
+
+For scale: in [published runs](https://github.com/NielsRogge/harbor-hf-jobs/blob/044bfc394a2835adcbbec528575a5073c6011b2d/docs/HANDOFF.md)
+of GLM-5.3 in another harness, with up to 150 turns, this job scored 0.22, 0.23 and 0.27, and the organisers' own run on a
+frontier model scored 0.29. Single runs: they show that finished work now leaves the desk, not what each rule is worth.
 
 ## The artifacts folder
 
