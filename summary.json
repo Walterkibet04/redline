@@ -1,0 +1,23 @@
+{
+  "id": "own.look.gemini-4-hydrogen.9",
+  "task": "own-look",
+  "model": "gemini-4-hydrogen",
+  "switches": "REVIEW_TURNS=8",
+  "result": "plain: 8 marks name 10 of the 10 mistakes;rules: 8 marks name 10 of the 10 mistakes",
+  "used": {
+    "calls": 14,
+    "prompt_tokens": 256281,
+    "cached_tokens": 116095,
+    "completion_tokens": 36470,
+    "cost": 0.0,
+    "waited_seconds": 26,
+    "busy_answers": 0,
+    "broken_off": 0,
+    "refused": 0,
+    "sent": 14,
+    "replayed": 0
+  },
+  "wall_minutes": 6.6,
+  "commit": "aca784a647b3b3e1a1ac8fd30afba2f2d93271a7",
+  "attempt": 1
+}
