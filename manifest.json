@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-31T01:08:51Z",
+  "harness": {
+    "name": "redline",
+    "model_api": "openai-compatible/gemma-4-26b",
+    "tree": "d005e2ffea6627318e6adcb0acf5a324fd29d86b0e4d697a1ff090efb338a280",
+    "files": {
+      ".github/workflows/artifacts.yml": "100644 4ca0e52473d0c1aa8e5348dcf1cfc679dbaf88c2",
+      ".github/workflows/bench.yml": "100644 7935f38c3911f8564eed234d7b2de312c0eca027",
+      ".github/workflows/check.yml": "100644 7cd4923c2277022f1f9b2cabcf1d80e0967e3022",
+      ".github/workflows/dev.yml": "100644 fce49ff295647311d27377029ce013ee41816a3e",
+      ".github/workflows/google.yml": "100644 86a95422e524ae58b343cf2ddbcb735f45b075b4",
+      ".github/workflows/key.yml": "100644 a56fb08b7b15f5a788ab26ba91c8b8f64b58c410",
+      ".github/workflows/probe.yml": "100644 2bb5d8988ee2047b02dd78026c31e744695fd9af",
+      "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "README.md": "100644 cabb2b79df9820c6ac3bba4628ed8bb8ab977cb3",
+      "base.py": "100644 711cebeceb0656932afc76f6ad3f01f26efbf74c",
+      "brief.py": "100644 733599312729ae83a545e16f9715898f29a25c1c",
+      "ci/artifacts.sh": "100644 03d94f1d4c8c8504df8d507f162186c8cc9ee970",
+      "ci/ask.py": "100644 18a1a6a616dcb4b66761a6267f71b35a1951a984",
+      "ci/bench.py": "100644 aa189b98ae554888224d2f239493daee8b89e24a",
+      "ci/cell.py": "100644 2fbc4a5590f54594fb78b7d2f6b4d2fcfa81e234",
+      "ci/cell.sh": "100644 317fae29237b7cf0977b51a34a0a3fae702541e4",
+      "ci/check.sh": "100644 0895be65ab92f62910e11b6ac7a4b5da5625a32c",
+      "ci/dispatch.py": "100644 c4a9ab32f22f953c061acd28ec30294f101659f2",
+      "ci/express.sh": "100644 a9f559782f99303c0532a2eafdb9ca2a492c7eb9",
+      "ci/express.yaml": "100644 96838ad91a70fc1107b4411e4219779b897b34a3",
+      "ci/gateway.py": "100644 28e2089fd17b42f3f812f06e0ddef03ddac6d0d6",
+      "ci/google.sh": "100644 74771d0e8ba9dc53746cf72d3fecfbc4f2fdf522",
+      "ci/hosted.sh": "100644 8ab2757629ffc7cebd6bb530c4d1d3dbb25fdb41",
+      "ci/limits.py": "100644 2e4591776f22d6039baaa03054776fee82b32e7d",
+      "ci/llama.sh": "100644 373fdc0cc52480b812a65533340b3015922d691e",
+      "ci/probe.py": "100644 5d26b29c245c9094527d5839a93de1939576e489",
+      "ci/results.pub": "100644 b0ba57695e6d456a0b6852ba10927a360483dfdf",
+      "ci/send.sh": "100644 a3f62cf6ef0c3e919e185748235a1bde486520ef",
+      "harness.py": "100644 95addcb1e01e10c819642a5d808d4ff39ba6acf8",
+      "ledger.py": "100644 ec8b04f624da1f7e97e77acf6252358aa2d23377",
+      "look.py": "100644 1df885c97ec3f95014d83c331cccedc13753fb35",
+      "plan/artifacts.json": "100644 6d9abc93cae2d0fd19425e50ee89d906ed358649",
+      "plan/queue.json": "100644 0d532227801e500b98ca64d2a71da22331e11613",
+      "requirements.txt": "100644 915a06a2615485400ecea19c8699e5e11c260d0f",
+      "serve.py": "100644 da7dea1830ff3d39fc9a17d9aaca0139e5844d59",
+      "submission.yaml": "100644 0b077497cc075411a3180057711bceca54c26526",
+      "survey.py": "100644 ee903381ff512af54615d7d5b1d83730c56f2a15",
+      "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
+      "tests/check_ledger.py": "100644 2d293daa44dbbc091aaffd34e74bb16d0cd26c55",
+      "tests/check_model.py": "100644 c87fd903a974686a7013126896799983b957ead5",
+      "tests/fake_evaluator.py": "100644 691128761b9d2dbed8999c34638c21c2b43efb87",
+      "tests/fake_model.py": "100644 56b173fb606eadb46b05cb3d57a5f451700d6018",
+      "tests/own_job.py": "100644 b00211d4df010670013259f1b63af3d7073eb1e0"
+    },
+    "commit": "809864534cce5168940034de1996197c1f28bfcf",
+    "dirty": true
+  },
+  "tasks": {
+    "data-hall-mep-routing": {
+      "run": "eval",
+      "trial": "data-hall-mep-routing__UXFaK62",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "d005e2ffea6627318e6adcb0acf5a324fd29d86b0e4d697a1ff090efb338a280",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "1931b19476e2a25a8837458a0577c5f0d42088a5"
+      },
+      "final_message": "e3c9d7113ac0fd466d03bae720797fe0d996eecb",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
