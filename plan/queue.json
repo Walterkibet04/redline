@@ -209,6 +209,14 @@
    "MAX_ROUNDS": "1",
    "REVIEW_TURNS": "8",
    "LEDGER": "0"
+  },
+  "work": {
+   "MAX_ROUNDS": "0"
+  },
+  "look": {
+   "MAX_CALLS": "0",
+   "REVIEW_TURNS": "22",
+   "LOOKS": "plain rules"
   }
  },
  "batches": [
@@ -545,11 +553,7 @@
   {
    "name": "t",
    "tasks": [
-    "roof-deck-design",
-    "seismic-diaphragm-shear",
-    "frame-extension-method",
-    "heat-rejection-life-cycle-cost",
-    "wind-diaphragm-shear"
+    "roof-deck-design"
    ],
    "models": [
     "glm53"
@@ -586,6 +590,97 @@
    "minutes": 180,
    "publish": true,
    "ref": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "name": "v",
+   "tasks": [
+    "permission-to-operate-memo"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "env": {
+    "MAX_CALLS": "44"
+   },
+   "minutes": 170,
+   "attempts": 1,
+   "publish": true,
+   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+  },
+  {
+   "name": "y",
+   "look_at": "t.{task}.{model}.redline.1",
+   "tasks": [
+    "roof-deck-design"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "look"
+   ],
+   "minutes": 170,
+   "attempts": 1,
+   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+  },
+  {
+   "name": "z",
+   "tasks": [
+    "fill-compaction-acceptance"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "env": {
+    "MAX_CALLS": "44"
+   },
+   "minutes": 170,
+   "attempts": 1,
+   "publish": true,
+   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+  },
+  {
+   "name": "w",
+   "tasks": [
+    "frame-extension-method"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "work"
+   ],
+   "minutes": 170,
+   "attempts": 1,
+   "publish": true,
+   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+  },
+  {
+   "name": "x",
+   "continues": "w.{task}.{model}.work.{n}",
+   "tasks": [
+    "frame-extension-method"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "env": {
+    "MAX_CALLS": "+46",
+    "REVIEW_TURNS": "18"
+   },
+   "minutes": 240,
+   "attempts": 1,
+   "publish": true,
+   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
