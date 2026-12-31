@@ -1,14 +1,14 @@
 name: google
 
-# Tries the entry on one of Google's own models, on the free plan of the Gemini API: a small job of my own, or the
-# competition kit's own check of the entry. No task data.
+# Tries the entry on one of Google's own models, on the free plan of the Gemini API: a small job of my own, its reviewer
+# alone on that job finished with mistakes in it, or the competition kit's own check of the entry. No task data.
 on:
   workflow_dispatch:
     inputs:
       what:
         description: "What to try"
         type: choice
-        options: [job, check]
+        options: [job, look, check]
       model:
         description: "The model"
         type: choice
