@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # Tries the entry on one of Google's own models, through the organisers' model proxy with their settings, on the free
 # plan of the Gemini API. That plan takes twenty calls a day per model and may learn from what it is sent, so nothing
-# of the competition's jobs is used here. Three things can be tried:
-#   job     a small job of my own (tests/own_job.py), run by the entry's server and a stand-in evaluator
-#   look    the reviewer alone, on that job finished with ten mistakes in it (ci/second_look.py)
+# of the competition's jobs is used here. Four things can be tried:
+#   job     a small design job of my own (tests/own_job.py), run by the entry's server and a stand-in evaluator
+#   memo    a small job of my own where a decision has to be taken and written down (tests/own_memo.py)
+#   look    the reviewer alone, on the design job finished with ten mistakes in it (ci/second_look.py)
 #   check   the competition kit's own check of the unchanged entry, with this model answering for the entry's
 #
-#   PROVIDER_KEY=<Gemini API key> bash ci/google.sh job|look|check <model> [calls] [minutes] ["SWITCH=value ..."]
+#   PROVIDER_KEY=<Gemini API key> bash ci/google.sh job|memo|look|check <model> [calls] [minutes] ["SWITCH=value ..."]
+# AGENT=<commit> takes the agent as it was at that commit and everything around it as it is now.
 # Writes to /mnt/run what ci/send.sh sends back, and /mnt/cell.json for it.
 set -euo pipefail
 what=$1 model=$2 calls=${3:-18} minutes=${4:-45} switches=${5:-}
 : "${PROVIDER_KEY:?the repository has no GEMINI_API_KEY secret}"
 here=${GITHUB_WORKSPACE:-$PWD}
+agent=${AGENT:-}
+own=own_job.py; [ "$what" = memo ] && own=own_memo.py
 export PATH="$HOME/.local/bin:$PATH"
 step() { echo "[$(date -u +%H:%M:%S)] $*"; }
 folders="/mnt/run /mnt/proxy /mnt/job /opt/harness /opt/job /opt/python"
 # shellcheck disable=SC2086
 sudo mkdir -p $folders && sudo chown "$USER" /mnt $folders
 date -u +%s > /mnt/run/started
+if [ -n "$agent" ]; then
+  step "the agent as it was at $agent"
+  git fetch -q --depth 1 origin "$agent"
+  git checkout -q FETCH_HEAD -- harness.py brief.py survey.py ledger.py look.py base.py
+fi
 command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh 2> /dev/null | sh > /dev/null 2>&1
 
 step "the competition kit"
@@ -82,8 +91,8 @@ else
   uv pip install -q --python /opt/job/venv/bin/python reportlab matplotlib numpy pandas pypdf pypdfium2 python-docx \
     openpyxl
   command -v pdftotext > /dev/null || sudo apt-get install -qq -y poppler-utils > /dev/null 2>&1 || true
-  cp tests/fake_evaluator.py tests/own_job.py /opt/job/
-  /opt/job/venv/bin/python tests/own_job.py make /mnt/job > /mnt/brief.md
+  cp tests/fake_evaluator.py tests/own_job.py tests/own_memo.py /opt/job/
+  /opt/job/venv/bin/python "tests/$own" make /mnt/job > /mnt/brief.md
   program=serve.py
   if [ "$what" = look ]; then
     /opt/job/venv/bin/python tests/own_job.py spoil /mnt/job "$here/earlier"
@@ -114,12 +123,13 @@ else
     /opt/job/venv/bin/python tests/own_job.py found /mnt/run/evaluator.log | tee /mnt/run/grade.txt
     result=$(grep ' marks name ' /mnt/run/grade.txt | paste -sd ';')
   else
-    /opt/job/venv/bin/python tests/own_job.py grade /mnt/run/job | tee /mnt/run/grade.txt
+    /opt/job/venv/bin/python "tests/$own" grade /mnt/run/job | tee /mnt/run/grade.txt
     result=$(tail -1 /mnt/run/grade.txt)
   fi
 fi
 sed "s/$PROVIDER_KEY/<key>/g" /mnt/proxy/litellm.log | grep -v '^$' | tail -400 > /mnt/run/litellm.log
 cat /mnt/run/gateway.log
 jq --arg result "$result" --argjson began "$(cat /mnt/run/started)" --slurpfile used /mnt/run/usage.json \
-  --arg commit "$(git rev-parse HEAD)" '{id, task, model: .model.slug, switches, result: $result, used: $used[0],
+  --arg commit "$(git rev-parse HEAD)" --arg agent "$agent" '{id, task, model: .model.slug, switches, agent: $agent,
+  result: $result, used: $used[0],
   wall_minutes: ((now - $began) / 6 | round / 10), commit: $commit, attempt: 1}' /mnt/cell.json | tee /mnt/run/summary.json
