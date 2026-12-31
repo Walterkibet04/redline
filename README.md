@@ -159,7 +159,7 @@ Runs that handed in a deliverable at all, out of the runs made:
 
 | Model and jobs | Reference loop | Redline |
 |---|---|---|
-| Gemma 4 26B, the twelve design jobs, two runs each | 9 of 24 | 19 of 23 |
+| Gemma 4 26B, the twelve design jobs, two and three runs each | 9 of 24 | 30 of 35 |
 | gpt-oss 20B, the same twelve | 0 of 12 | 6 of 12 |
 | Gemma 4 26B, the five judged jobs without application servers | 0 of 5 | 4 of 5 |
 | Gemma 4 26B, the jobs with application servers that reached the end | 1 of 10 | 8 of 10 |
@@ -200,6 +200,21 @@ The roof deck job through the two hosted models, one run a row:
 For scale: in [published runs](https://github.com/NielsRogge/harbor-hf-jobs/blob/044bfc394a2835adcbbec528575a5073c6011b2d/docs/HANDOFF.md)
 of GLM-5.3 in another harness, with up to 150 turns, this job scored 0.22, 0.23 and 0.27, and the organisers' own run on a
 frontier model scored 0.29. Single runs: they show that finished work now leaves the desk, not what each rule is worth.
+
+### On a Gemini 4
+
+`.github/workflows/google.yml` tries the entry on Google's own models, on the free plan of the Gemini API. That plan may
+learn from what it is sent, so it only ever sees a small job of my own (`tests/own_job.py`): size a rainwater tank from a
+drawing, a rainfall record and ten numbered requirements, and issue a balance, a register and a design note. With Gemini 4
+Hydrogen:
+
+- **The whole job**: 8 of 8 checks hold, after 19 calls.
+- **The second engineer alone**, on the same job finished with ten mistakes planted in it (a superseded drawing, a roof
+  that drains elsewhere, an overflow pipe too small, a month that does not follow from the one before, a requirement
+  missing from the register and so on): eight marks name all ten and give the right values, after 7 calls. Handed the
+  brief's rules as a numbered list as well (`RULES=1`), it finds the same ten.
+
+With Gemini Helium answering in the target model's place, the kit's own check of the unchanged entry passes every stage.
 
 ## The artifacts folder
 
