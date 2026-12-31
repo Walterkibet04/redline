@@ -5,6 +5,7 @@
 #                         not be shared, so only the holder of the private key can open it)
 #   refs/runs/art/<id>    for cells marked "publish": the delivered files and the final message, as they go into
 #                         artifacts/
+#   refs/runs/more/<id>   for hosted models: the model's answers, sealed for a run that goes on from this one
 # and drops the cell's claim, so the plan moves on.
 #   bash ci/send.sh <cell.json>
 set -uo pipefail
@@ -71,6 +72,12 @@ if [ "$(python3 ci/cell.py get "$cell" publish)" = "true" ] && [ -d "$run/eval/a
   rm -f "$work/art/$task/trajectory.json"
   cp "$run/eval/artifacts/manifest.json" "$work/art/" 2> /dev/null || true
   push "$work/art" "refs/runs/art/$id"
+fi
+
+replies="${REPLIES:-/mnt/proxy/replies}"
+if [ -n "${PROVIDER_KEY:-}" ] && [ -n "$(ls -A "$replies" 2> /dev/null)" ]; then
+  mkdir "$work/more"
+  bash ci/replies.sh seal "$replies" "$work/more/replies.enc" && push "$work/more" "refs/runs/more/$id"
 fi
 
 git push -q "$origin" ":refs/runs/claim/$id" 2> /dev/null || true

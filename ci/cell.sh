@@ -72,6 +72,12 @@ uvx -q --from huggingface_hub hf download google/physical-engineerings-last-exam
 [ -f "/mnt/ple/tasks/$task/task.toml" ] || { echo "the task did not download"; exit 1; }
 echo "  $(du -sh "/mnt/ple/tasks/$task" | cut -f1)"
 
+look_at=$(get look_at)
+if [ -n "$look_at" ]; then
+  step "finished work to look at: $look_at"
+  bash ci/earlier.sh "$look_at" "$task" earlier
+fi
+
 step "entry: this commit with the cell's settings"
 uv run -q --with pyyaml python ci/cell.py entry "$cell" submission.yaml
 printf 'MODEL_API_KEY=%s\n' "$MODEL_API_KEY" > /mnt/kit/local.env

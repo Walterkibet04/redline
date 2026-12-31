@@ -25,6 +25,11 @@ it), and its drop field names parts of a streamed answer the agent has no use fo
 seconds, when the provider is busy.
 
 KEEP=<folder> keeps every request and answer there. Only for a job of our own: a practice job must not be written down.
+
+A run on a small daily allowance can be continued the next day. REPLIES=<folder> keeps the model's whole answers, in
+order; ci/send.sh seals them before they leave the machine (ci/replies.sh). REPLAY=<folder> is such a folder from an
+earlier run: the first calls are answered from it, word for word, so the agent does again what it did then and arrives
+where it stopped; from there on the model answers. An answer to a grader is neither kept nor given again.
 """
 
 import collections
@@ -77,7 +82,7 @@ class Meter:
     self.path, self.lock, self.window = pathlib.Path(path), threading.Lock(), collections.deque()
     self.day_over = False  # the provider's allowance for the day is used up
     self.totals = {"calls": 0, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0, "cost": 0.0,
-                   "waited_seconds": 0, "busy_answers": 0, "broken_off": 0, "refused": 0, "sent": 0}
+                   "waited_seconds": 0, "busy_answers": 0, "broken_off": 0, "refused": 0, "sent": 0, "replayed": 0}
     self.save()
 
   def save(self):
@@ -128,6 +133,8 @@ class Meter:
 class Gateway(http.server.BaseHTTPRequestHandler):
   protocol_version = "HTTP/1.1"
   model, meter, key, client_key, keep, headers_out = {}, None, "", "", "", {}
+  replies, earlier, answered = "", [], 0  # where answers are kept, those of the earlier run still to give, kept so far
+  judge = False  # whether the call now on its way is a grader's
 
   def log_message(self, *args):
     pass
@@ -150,6 +157,24 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     """Keeps a request or an answer of the call now on its way, when the run asks for that."""
     if self.keep:
       pathlib.Path(self.keep, f"{self.meter.totals['sent']:03d}.{kind}").write_bytes(data)
+
+  def put_by(self, kind, data):
+    """Keeps a whole answer for a run that goes on from this one."""
+    if self.replies and not self.judge:
+      with self.meter.lock:
+        Gateway.answered += 1
+        pathlib.Path(self.replies, f"{Gateway.answered:04d}.{kind}").write_bytes(data)
+
+  def again(self):
+    """Gives the next answer of the earlier run."""
+    with self.meter.lock:
+      path = self.earlier.pop(0)
+    data = path.read_bytes()
+    self.meter.add(replayed=1)
+    self.put_by(path.suffix[1:], data)
+    self.reply(200, data, "text/event-stream" if path.suffix == ".txt" else "application/json")
+    if not self.earlier:
+      self.note(f"{self.meter.totals['replayed']} answers of the earlier run given again; from here on the model answers")
 
   def allowed(self):
     given = self.headers.get("Authorization") or ""
@@ -177,6 +202,10 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     if not self.path.endswith("/chat/completions"):
       self.refuse(404, "only /v1/chat/completions is served here")
       return
+    self.judge = str(body.get("model") or "").endswith("-judge")
+    if self.earlier and not self.judge:
+      self.again()
+      return
     if self.meter.spent():
       self.meter.add(refused=1)
       self.refuse(403, self.meter.spent())
@@ -201,6 +230,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
       self.store("answer.json", data)
       if answer.status == 200:
         self.done(entry, json.loads(data).get("usage") or {})
+        self.put_by("json", data)
       else:
         self.note(f"the provider answers HTTP {answer.status}")
       self.reply(answer.status, data, answer.headers.get("Content-Type") or "application/json")
@@ -269,7 +299,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     for line in answer:
       if drop and line.startswith(b"data: {"):
         line = without(line, drop)
-      if self.keep:
+      if self.keep or self.replies:
         kept.append(line)
       self.wfile.write(f"{len(line):x}\r\n".encode() + line + b"\r\n")
       if line == b"\n" or line == b"\r\n":
@@ -282,6 +312,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
     self.wfile.write(b"0\r\n\r\n")
     self.wfile.flush()
     self.store("answer.txt", b"".join(kept))
+    if usage:  # one that broke off was asked for again: only the whole one is kept
+      self.put_by("txt", b"".join(kept))
     self.done(entry, usage)
 
   def done(self, entry, usage):
@@ -308,7 +340,10 @@ def main():
   Gateway.model, Gateway.meter = model, Meter(model, path)
   Gateway.key = os.environ.pop("PROVIDER_KEY", "") if model.get("key") else ""
   Gateway.client_key = os.environ["MODEL_API_KEY"]
-  Gateway.keep = os.environ.get("KEEP", "")
+  Gateway.keep, Gateway.replies = os.environ.get("KEEP", ""), os.environ.get("REPLIES", "")
+  if os.environ.get("REPLAY"):
+    Gateway.earlier = sorted(pathlib.Path(os.environ["REPLAY"]).glob("[0-9]*.*"))
+    print(f"{len(Gateway.earlier)} answers of an earlier run to give again", flush=True)
   run = secrets.token_hex(12)
   Gateway.headers_out = {name: run if value == "run" else value for name, value in (model.get("headers") or {}).items()}
   server = Server(("0.0.0.0", port), Gateway)

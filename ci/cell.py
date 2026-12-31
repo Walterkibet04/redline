@@ -35,7 +35,11 @@ def entry(cell, path):
   spec["model_base_url"] = "https://llm.example.org/v1"  # a placeholder: --model-base-url gives the real one
   env = {**(spec.get("env") or {}), **cell["model"].get("env", {}), **cell.get("env", {})}
   env["MAX_MINUTES"] = str(cell["minutes"])
+  if str(env.get("MAX_CALLS", "")).startswith("+"):  # so many more than the earlier run's answers this one starts from
+    env["MAX_CALLS"] = int(env["MAX_CALLS"]) + sum(p.is_file() for p in pathlib.Path("/mnt/proxy/earlier").glob("*"))
   spec["env"] = {k: str(v) for k, v in env.items()}
+  if cell.get("look_at"):  # no engineer in this run: only the reviewer, on work that is already finished
+    spec["serve"] = spec["serve"].replace("{src}/serve.py", "{src}/ci/second_look.py")
   pathlib.Path(path).write_text(yaml.safe_dump(spec, sort_keys=False, width=1000))
 
 

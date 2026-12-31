@@ -5,7 +5,8 @@
 A cell is one practice job with one model and one set of harness switches. A cell is finished when
 refs/runs/done/<id> exists, and taken while refs/runs/claim/<id> is younger than a job can last. A model may say how
 many of its cells run at once (limit) and, where a provider gives so many tokens a day, how many of them start in one
-day, UTC (per_day). Prints `cells=<json list>` and `count=<n>` for the workflow.
+day, UTC (per_day). A batch may go on from the runs of another (continues): each of its cells waits until that run is
+back. Prints `cells=<json list>` and `count=<n>` for the workflow.
 """
 
 import json
@@ -39,8 +40,13 @@ def cells(plan):
                 "minutes": batch.get("minutes", plan["minutes"]),
                 "publish": bool(batch.get("publish", False)),
                 "ref": batch.get("ref", plan.get("ref", "")),  # the commit of this repository the cell runs
+                "attempts": batch.get("attempts", plan.get("attempts", 2)),  # for a run that ends without a measurement
                 "kit": plan["kit"],
                 "llama": plan["llama"],
+                # the run this one goes on from: its answers come first, word for word
+                "continues": batch.get("continues", "").format(task=task, model=model, n=n),
+                # finished work that only the reviewer looks at: a run's id, or "reference" for the organisers' own
+                "look_at": batch.get("look_at", "").format(task=task, model=model, n=n),
             }
 
 
@@ -88,7 +94,7 @@ def main():
     before = done.get(cell["id"])
     if before is not None:
       # A cell that ended without a measurement (the machine or the evaluator failed) gets another try.
-      if before.get("measured") is True or before.get("attempt", 1) >= plan.get("attempts", 2):
+      if before.get("measured") is True or before.get("attempt", 1) >= cell["attempts"]:
         finished += 1
         continue
     if lost.get(cell["id"], 0) >= MAX_LOST:  # it takes the machine down every time: leave it
@@ -100,6 +106,7 @@ def main():
         len(picked) >= free
         or busy.get(key, 0) >= cell["model"].get("limit", 99)
         or today.get(key, 0) >= cell["model"].get("per_day", 99)
+        or cell["continues"] and cell["continues"] not in done
     ):
       waiting += 1
       continue
