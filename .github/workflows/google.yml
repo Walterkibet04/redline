@@ -1,14 +1,17 @@
 name: google
 
-# Tries the entry on one of Google's own models, on the free plan of the Gemini API: a small job of my own, its reviewer
-# alone on that job finished with mistakes in it, or the competition kit's own check of the entry. No task data.
+# Tries the entry on one of Google's own models, on the free plan of the Gemini API: one of two small jobs of my own (a
+# design, a decision to be written down), its reviewer alone on the design finished with mistakes in it, or the
+# competition kit's own check of the entry. No task data. By hand, or once a day what plan/google.json has for the day.
 on:
+  schedule:
+    - cron: "37 8 * * *"  # the free plan's day begins at 08:00 UTC
   workflow_dispatch:
     inputs:
       what:
         description: "What to try"
         type: choice
-        options: [job, look, check]
+        options: [job, memo, look, check]
       model:
         description: "The model"
         type: choice
@@ -22,25 +25,51 @@ on:
       switches:
         description: "Switches of the entry, e.g. REASONING_EFFORT=xhigh MAX_ROUNDS=1"
         default: ""
+      agent:
+        description: "An earlier commit (in full) whose agent to take instead of today's"
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.pick.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: pick
+        env:
+          ASKED: ${{ toJSON(inputs) }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            runs=$(jq -c --arg day "$(date -u +%F)" '.[$day] // []' plan/google.json)
+          else
+            runs=$(jq -nc --argjson asked "$ASKED" '[$asked]')
+          fi
+          echo "runs=$runs" | tee -a "$GITHUB_OUTPUT"
   try:
+    needs: pick
+    if: needs.pick.outputs.runs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.pick.outputs.runs) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    name: ${{ inputs.what }}, ${{ inputs.model }}
+    name: ${{ matrix.run.what }}, ${{ matrix.run.model }}
     steps:
       - uses: actions/checkout@v5
       - name: Run
         env:
           PROVIDER_KEY: ${{ secrets.GEMINI_API_KEY }}
-          WHAT: ${{ inputs.what }}
-          MODEL: ${{ inputs.model }}
-          CALLS: ${{ inputs.calls }}
-          MINUTES: ${{ inputs.minutes }}
-          SWITCHES: ${{ inputs.switches }}
+          WHAT: ${{ matrix.run.what }}
+          MODEL: ${{ matrix.run.model }}
+          CALLS: ${{ matrix.run.calls }}
+          MINUTES: ${{ matrix.run.minutes }}
+          SWITCHES: ${{ matrix.run.switches }}
+          AGENT: ${{ matrix.run.agent }}
         run: bash ci/google.sh "$WHAT" "$MODEL" "$CALLS" "$MINUTES" "$SWITCHES"
       - name: Send the results back
         if: always()
