@@ -204,15 +204,21 @@ frontier model scored 0.29. Single runs: they show that finished work now leaves
 ### On a Gemini 4
 
 `.github/workflows/google.yml` tries the entry on Google's own models, on the free plan of the Gemini API. That plan may
-learn from what it is sent, so it only ever sees a small job of my own (`tests/own_job.py`): size a rainwater tank from a
-drawing, a rainfall record and ten numbered requirements, and issue a balance, a register and a design note. With Gemini 4
-Hydrogen:
+learn from what it is sent, so it only ever sees two small jobs of my own. The first (`tests/own_job.py`) is a design: size
+a rainwater tank from a drawing, a rainfall record and ten numbered requirements, and issue a balance, a register and a
+design note. With Gemini 4 Hydrogen:
 
 - **The whole job**: 8 of 8 checks hold, after 19 calls.
 - **The second engineer alone**, on the same job finished with ten mistakes planted in it (a superseded drawing, a roof
   that drains elsewhere, an overflow pipe too small, a month that does not follow from the one before, a requirement
   missing from the register and so on): eight marks name all ten and give the right values, after 7 calls. Handed the
   brief's rules as a numbered list as well (`RULES=1`), it finds the same ten.
+
+The second (`tests/own_memo.py`) is a decision: may a contractor close the trench over a new water main? A procedure of
+eight clauses and six documents settle it, and some of them settle it with "not determined". With Gemini 3.8 Flash all six
+findings are right, the ones the record leaves open included; the memo runs to three pages where the brief allows two,
+because the day's free calls ended before it was cut. `plan/google.json` repeats it daily with and without the rule for
+verifying jobs.
 
 With Gemini Helium answering in the target model's place, the kit's own check of the unchanged entry passes every stage.
 
