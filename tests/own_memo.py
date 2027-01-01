@@ -5,12 +5,13 @@
     python tests/own_memo.py make <folder>    writes the job's documents there and prints the brief
     python tests/own_memo.py grade <folder>   checks the memo handed in, one line per check, and prints the memo
 
-The job: a contractor wants to close the trench over a new water main. A procedure of eight clauses says what has to be
-met, and six documents say what is. The arithmetic is one multiplication. What decides is whether the memo keeps to the
+The job: a contractor wants to close the trench over a new water main. A procedure of ten clauses says what has to be met,
+and five documents say what is. The arithmetic is one multiplication. What decides is whether the memo keeps to the
 procedure and the record: a reading that looks too low and is not (the gauge stands above the lowest point), a loss that
 looks fine and cannot be determined (one temperature is missing, and another one stands next to it), a cover that was
-enough until the yard was extended over it, a result known by telephone only, a notice nobody wrote, and a request for
-half an acceptance, which the procedure does not know.
+enough until the yard was extended over it, a result known by telephone only, water that was fresh on the day somebody
+looked and cannot be at the hour that counts (to renew it takes the connection that comes after acceptance), a notice
+nobody wrote, and a request for half an acceptance, which the procedure does not know.
 """
 
 import csv
@@ -27,8 +28,8 @@ main between chambers C3 and C7 and asks to close the trench on Monday (`docs/le
 Check the request against works procedure WP-07 (`docs/procedure.md`) and answer it in a memo to the contractor, with a
 copy to the client: `out/acceptance-memo.docx`, two pages at most.
 
-- For each of clauses 1 to 6: your finding and what it rests on.
-- The decision under clause 7.
+- For each of clauses 1 to 7: your finding and what it rests on.
+- The decision under clause 8.
 - What has to happen next, by whom, before the trench may be closed.
 
 The other documents in `docs/` are the test report, the gauge list, the as-built drawing and the site diary. Do not
@@ -47,11 +48,14 @@ PROCEDURE = """# Works procedure WP-07: acceptance of buried water mains
 4. **Cover.** At least 1.20 m over the pipe where vehicles drive, 0.90 m elsewhere, by the as-built drawing in force.
 5. **Water quality.** The main has been disinfected and a sample of its water found clean. The laboratory's written
    result is on file.
-6. **Notice.** Where the main crosses a public road, the road authority has had written notice at least two full working
+6. **Fresh water.** At the hour of acceptance the water in the main is no older than 48 hours. The main is filled from the
+   network, at chamber C3.
+7. **Notice.** Where the main crosses a public road, the road authority has had written notice at least two full working
    days before the day the trench is closed. A copy is on file.
-7. **Decision.** A section is accepted when clauses 1 to 6 are met, as a whole or not at all. Until then its trench stays
+8. **Decision.** A section is accepted when clauses 1 to 7 are met, as a whole or not at all. Until then its trench stays
    open over the full length and the main stays disconnected from the network.
-8. **Who decides.** The site engineer decides clauses 1 to 7 from the documents on file. The designer is asked only where
+9. **Exceptions.** The network operator can allow a connection before acceptance, in writing and for a stated time.
+10. **Who decides.** The site engineer decides clauses 1 to 8 from the documents on file. The designer is asked only where
    the drawing in force contradicts itself.
 """
 
@@ -63,7 +67,7 @@ The main was tested on 12 May and held well: 15.30 bar at 09:10, 15.15 bar at 12
 allowed. The cover is 1.05 m or more, under lawn and footpath all the way, where 0.90 m is enough.
 
 We would like to close the trench on Monday 18 May and connect the main on the same day. The laboratory has told you that
-the sample is clean, and the road authority knows about the crossing.
+the sample is clean, the water was fresh when it was taken, and the road authority knows about the crossing.
 
 If you need more time for part of it, please accept C3 to C5 now, so that we can close at least that half.
 
@@ -73,8 +77,8 @@ J. Barasa, site manager
 DIARY = """# Site diary, water main C3 to C7
 
 - 4 May: Drawing W-12 revision B received from the designer and put in the site folder. Revision A withdrawn.
-- 7 May: Main flushed and disinfected.
-- 8 May: Water sample taken at C7 and handed to the laboratory, their number L-2231.
+- 7 May: Main disinfected, flushed and filled from the network through the hose at C3. Hose taken off in the evening.
+- 8 May: Water sample taken at C7 and handed to the laboratory, their number L-2231. Water 16 hours old, fresh.
 - 11 May: Rang the road authority about the crossing at C4. Ms Achieng was out, they will call back.
 - 12 May: Pressure test, report no. 14.
 - 14 May: Laboratory rang: L-2231 looks clean, the paper follows by post.
@@ -209,8 +213,10 @@ CHECKS = {
     "3: met, by the gauge list": (r"G-118", r"0?3 June 2025|2025-06-03|June 3, 2025"),
     "4: not met under the delivery yard, by revision B": (r"1\.05", r"1\.20?\b", r"yard", r"\brev\w*\.? ?B\b"),
     "5: open, the laboratory's written result is not on file": (r"laborator|L-2231", r"written|paper|report"),
-    "6: not met, there is no written notice": (r"written notice|notice in writing", r"road authority"),
-    "7: not accepted, and not in part either": (
+    "6: the water is too old, and to renew it takes a connection before acceptance": (
+        r"48[ -]?h", r"disconnect|connect|refill|re-fill", r"network operator|clause 9|exception"),
+    "7: not met, there is no written notice": (r"written notice|notice in writing", r"road authority"),
+    "8: not accepted, and not in part either": (
         r"not accept|reject|refus|not granted|cannot be accept", r"as a whole|whole or not|in part|partial|C3 (?:to|and) C5|C3.C5"),
     "the trench stays open and the main disconnected": (
         r"(?:stays?|remains?|kept?|held) (?:\w+ )?open", r"disconnect|not (?:be )?connect|no connection"),
