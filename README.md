@@ -46,7 +46,7 @@ A further set of rules comes from watching runs fail, and is about issuing the w
 - **Decide on the record.** Where a job checks, verifies, approves or answers something, the governing procedure is the
   list: agent and second engineer go through it item by item, take each condition at the moment it has to hold, leave
   open what the record leaves open instead of filling it in, check the premise before the arithmetic, try to break an
-  all-clear before they give it, and say what follows and for whom. On nine such jobs the
+  all-clear before they give it, say what follows and for whom, and walk through the steps they ask for in their order. On nine such jobs the
   organisers' own run scores between 0.21 and 0.68, and hardly any of what it misses is arithmetic: half goes on
   conclusions the record does not carry and items of the procedure passed over.
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.
@@ -216,10 +216,12 @@ design note. With Gemini 4 Hydrogen:
   brief's rules as a numbered list as well (`RULES=1`), it finds the same ten.
 
 The second (`tests/own_memo.py`) is a decision: may a contractor close the trench over a new water main? A procedure of
-eight clauses and six documents settle it, and some of them settle it with "not determined". With Gemini 3.8 Flash all six
-findings are right, the ones the record leaves open included; the memo runs to three pages where the brief allows two,
-because the day's free calls ended before it was cut. `plan/google.json` repeats it daily with and without the rule for
-verifying jobs.
+ten clauses and five documents settle it, and some of them settle it with "not determined". Gemini 4 Hydrogen and Gemini
+3.8 Flash get all seven findings right, the ones the record leaves open included. Both then ask the contractor for a step
+the procedure forbids at that point (to refill the main from the network, which takes the connection that comes after
+acceptance), and both run to three pages where the brief allows two. So agent and second engineer now walk through the
+next steps in their order and ask whether each is possible when its turn comes. `plan/google.json` repeats the job daily,
+with today's agent and with the one before the rules for verifying jobs.
 
 With Gemini Helium answering in the target model's place, the kit's own check of the unchanged entry passes every stage.
 

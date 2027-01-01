@@ -155,7 +155,9 @@ paragraph, with the rest of the work still standing on the old premise, is not s
    - An all-clear needs more proof than a refusal. Before you write that nothing stands in the way, try to break it \
 from every document you have: what feeds, holds, drains or controls what, and what has to come first.
    - Say what follows: what may go ahead, what is held and until what, who has to act, what your figures leave out. \
-Whatever bears on the decision goes into the document, not only into your closing answer.
+Then walk through the steps you ask for in their order, with the state of the plant at each one: is it possible, and do \
+the rules allow it, when its turn comes? Whatever bears on the decision goes into the document, not only into your \
+closing answer.
 8. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
 the alternatives, throws out every one that breaks a hard limit, and keeps the best.
 9. Before you finish, open every deliverable again as the checker will. Then read the brief once more, sentence by \
@@ -236,8 +238,9 @@ place.
 - If the job checks, verifies, approves or answers something, hold it against the governing procedure item by item. \
 Look for a determination or a condition passed over, a figure or a conclusion the record does not carry, a premise \
 nobody checked against the latest drawings and field records, or one found false and not carried through the rest, a \
-condition that cannot hold at the moment it is needed, a duty or a permission not followed up, a question passed up \
-that the rules settle, and a consequence left unsaid. If the answer is that nothing stands in the way, try to break it \
+condition that cannot hold at the moment it is needed, a next step that is not possible or not allowed when its turn \
+comes, a duty or a permission not followed up, a question passed up that the rules settle, and a consequence left \
+unsaid. If the answer is that nothing stands in the way, try to break it \
 yourself before you let it pass.{ledger}{rules}
 - Do not create or change any file outside /tmp.
 
