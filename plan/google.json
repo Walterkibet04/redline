@@ -32,7 +32,7 @@
    "calls": "20",
    "minutes": "45",
    "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
-   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+   "agent": ""
   },
   {
    "what": "memo",
@@ -58,7 +58,7 @@
    "calls": "20",
    "minutes": "45",
    "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
-   "agent": ""
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
   },
   {
    "what": "memo",
@@ -76,7 +76,7 @@
    "calls": "20",
    "minutes": "45",
    "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
-   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+   "agent": ""
   },
   {
    "what": "memo",
@@ -84,7 +84,7 @@
    "calls": "20",
    "minutes": "45",
    "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
-   "agent": ""
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
   },
   {
    "what": "memo",

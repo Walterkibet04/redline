@@ -611,6 +611,27 @@
    "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
   },
   {
+   "name": "v2",
+   "continues": "v.{task}.{model}.redline.{n}",
+   "tasks": [
+    "permission-to-operate-memo"
+   ],
+   "models": [
+    "glm53"
+   ],
+   "configs": [
+    "redline"
+   ],
+   "env": {
+    "MAX_CALLS": "+42",
+    "REVIEW_TURNS": "18"
+   },
+   "minutes": 240,
+   "attempts": 1,
+   "publish": true,
+   "ref": "9467ae5d32e3cd9112560412e40e1b5b350274d3"
+  },
+  {
    "name": "y",
    "look_at": "t.{task}.{model}.redline.1",
    "tasks": [
@@ -624,26 +645,7 @@
    ],
    "minutes": 170,
    "attempts": 1,
-   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
-  },
-  {
-   "name": "z",
-   "tasks": [
-    "fill-compaction-acceptance"
-   ],
-   "models": [
-    "glm53"
-   ],
-   "configs": [
-    "redline"
-   ],
-   "env": {
-    "MAX_CALLS": "44"
-   },
-   "minutes": 170,
-   "attempts": 1,
-   "publish": true,
-   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+   "ref": "9467ae5d32e3cd9112560412e40e1b5b350274d3"
   },
   {
    "name": "w",
@@ -659,7 +661,7 @@
    "minutes": 170,
    "attempts": 1,
    "publish": true,
-   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+   "ref": "9467ae5d32e3cd9112560412e40e1b5b350274d3"
   },
   {
    "name": "x",
@@ -680,7 +682,7 @@
    "minutes": 240,
    "attempts": 1,
    "publish": true,
-   "ref": "63bc4dfad8fdf577747495e1719a8338046a96bd"
+   "ref": "9467ae5d32e3cd9112560412e40e1b5b350274d3"
   }
  ],
  "ref": "5a091798282b901b307e296f902f9230dbbbb118",
