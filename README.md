@@ -44,8 +44,9 @@ A further set of rules comes from watching runs fail, and is about issuing the w
   block a job, and comes back once when only about five more turns fit. The stronger models needed it: GLM-5.3 worked on
   through all three reminders, was put on hold after 29 of its 47 replies, and had everything handed in twelve later.
 - **Decide on the record.** Where a job checks, verifies, approves or answers something, the governing procedure is the
-  list: agent and second engineer go through it item by item, leave open what the record leaves open instead of
-  filling it in, check the premise before the arithmetic, and say what follows and for whom. On nine such jobs the
+  list: agent and second engineer go through it item by item, take each condition at the moment it has to hold, leave
+  open what the record leaves open instead of filling it in, check the premise before the arithmetic, try to break an
+  all-clear before they give it, and say what follows and for whom. On nine such jobs the
   organisers' own run scores between 0.21 and 0.68, and hardly any of what it misses is arithmetic: half goes on
   conclusions the record does not carry and items of the procedure passed over.
 - **The best version is the one issued**: the round with the fewest failing hard checks, not simply the last one.

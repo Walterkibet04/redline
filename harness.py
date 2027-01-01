@@ -139,6 +139,10 @@ then the basis: each figure with its document, sheet or page.
    - The procedure, standard or clause that governs is your list. Go through it item by item: each determination it \
 asks for, each condition (also the ones that hold), each duty, with who owed it to whom and whether the record shows it \
 done.
+   - Take each condition at the moment it has to hold. Work out from the diagrams and the other rules what will be \
+open, closed, energised, filled or built at that moment, and whether the condition can hold then. A test or a \
+confirmation from another day and another state does not carry over, and two rules that are each met on paper can still \
+exclude each other: say so, and say what the rules offer as the way out.
    - Decide on the record. Where it lacks something the rule needs, the answer is the one the rule gives for that case \
 (inconclusive, withheld, not verified, flagged, carried as it stands), with what is missing and who has to supply it. \
 An assumed or derived figure, the nearest match or a value from another reference does not replace it, not even marked \
@@ -148,6 +152,8 @@ since, who may authorise it, and whether each cited revision and date is the one
 premise fails, settle it from the record and carry it through every check that rests on it: a conflict noted in one \
 paragraph, with the rest of the work still standing on the old premise, is not settled.
    - Settle what the rules settle; do not pass it up as a question.
+   - An all-clear needs more proof than a refusal. Before you write that nothing stands in the way, try to break it \
+from every document you have: what feeds, holds, drains or controls what, and what has to come first.
    - Say what follows: what may go ahead, what is held and until what, who has to act, what your figures leave out. \
 Whatever bears on the decision goes into the document, not only into your closing answer.
 8. If the brief rewards a cheaper, shorter or lighter design, get a compliant one first. Then write a script that tries \
@@ -230,7 +236,9 @@ place.
 - If the job checks, verifies, approves or answers something, hold it against the governing procedure item by item. \
 Look for a determination or a condition passed over, a figure or a conclusion the record does not carry, a premise \
 nobody checked against the latest drawings and field records, or one found false and not carried through the rest, a \
-duty or a permission not followed up, a question passed up that the rules settle, and a consequence left unsaid.{ledger}{rules}
+condition that cannot hold at the moment it is needed, a duty or a permission not followed up, a question passed up \
+that the rules settle, and a consequence left unsaid. If the answer is that nothing stands in the way, try to break it \
+yourself before you let it pass.{ledger}{rules}
 - Do not create or change any file outside /tmp.
 
 You have about {minutes} minutes and {turns} replies: put tool calls that do not depend on each other into one reply. \
