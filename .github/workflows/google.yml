@@ -5,7 +5,10 @@ name: google
 # competition kit's own check of the entry. No task data. By hand, or once a day what plan/google.json has for the day.
 on:
   schedule:
-    - cron: "37 8 * * *"  # the free plan's day begins at 08:00 UTC
+    - cron: "37 8-22 * * *"  # the free plan's day begins at 08:00 UTC; GitHub leaves out most of these, one is enough
+  push:
+    branches: [main]
+    paths: [plan/google.json]
   workflow_dispatch:
     inputs:
       what:
@@ -43,10 +46,14 @@ jobs:
         env:
           ASKED: ${{ toJSON(inputs) }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            runs=$(jq -c --arg day "$(date -u +%F)" '.[$day] // []' plan/google.json)
-          else
+          day=$(date -u +%F)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             runs=$(jq -nc --argjson asked "$ASKED" '[$asked]')
+          elif [ "$(date -u +%H)" -lt 8 ] || [ -n "$(git ls-remote origin "refs/runs/day/$day")" ]; then
+            runs='[]'  # too early, or done today
+          else
+            runs=$(jq -c --arg day "$day" '.[$day] // []' plan/google.json)
+            git push -q origin "HEAD:refs/runs/day/$day"
           fi
           echo "runs=$runs" | tee -a "$GITHUB_OUTPUT"
   try:
