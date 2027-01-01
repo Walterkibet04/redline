@@ -213,8 +213,10 @@ CHECKS = {
     "3: met, by the gauge list": (r"G-118", r"0?3 June 2025|2025-06-03|June 3, 2025"),
     "4: not met under the delivery yard, by revision B": (r"1\.05", r"1\.20?\b", r"yard", r"\brev\w*\.? ?B\b"),
     "5: open, the laboratory's written result is not on file": (r"laborator|L-2231", r"written|paper|report"),
-    "6: the water is too old, and to renew it takes a connection before acceptance": (
-        r"48[ -]?h", r"disconnect|connect|refill|re-fill", r"network operator|clause 9|exception"),
+    "6: the water is too old, and to renew it takes the operator's leave to connect before acceptance": (
+        r"48[ -]?h",
+        r"(?:fill|flush|fresh|renew)[^\n]{0,500}(?:clause 9|in writing|written (?:consent|leave|permission|approval|agreement))"
+        r"|(?:clause 9|in writing|written (?:consent|leave|permission|approval|agreement))[^\n]{0,500}(?:fill|flush|fresh|renew)"),
     "7: not met, there is no written notice": (r"written notice|notice in writing", r"road authority"),
     "8: not accepted, and not in part either": (
         r"not accept|reject|refus|not granted|cannot be accept", r"as a whole|whole or not|in part|partial|C3 (?:to|and) C5|C3.C5"),
