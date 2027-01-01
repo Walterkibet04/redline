@@ -1,0 +1,51 @@
+{
+ "id": "v.permission-to-operate-memo.glm53.redline.1",
+ "attempt": 1,
+ "task": "permission-to-operate-memo",
+ "model": "glm-5.3",
+ "model_file": null,
+ "model_kind": "hosted",
+ "config": "redline",
+ "env": {
+  "SEES": "0",
+  "REASONING_EFFORT": "high",
+  "MAX_CALLS": "44",
+  "COMPACT_AT_TOKENS": "300000",
+  "MAX_ROUNDS": "1",
+  "REVIEW_TURNS": "8"
+ },
+ "agent_minutes": 170,
+ "exit_code": 0,
+ "score": 0.113636,
+ "reward": 0.113636,
+ "measured": true,
+ "kind": "ok",
+ "seconds": 897,
+ "tokens": {
+  "input": 2721938,
+  "cache": 2642112,
+  "output": 35769
+ },
+ "judge_model": "glm-5.3",
+ "model_calls": 42,
+ "used": {
+  "calls": 42,
+  "prompt_tokens": 2842014,
+  "cached_tokens": 2644672,
+  "completion_tokens": 49969,
+  "cost": 0.0,
+  "waited_seconds": 0,
+  "busy_answers": 23,
+  "broken_off": 0,
+  "refused": 0,
+  "sent": 65,
+  "replayed": 0
+ },
+ "wall_minutes": 55.6,
+ "commit": "63bc4dfad8fdf577747495e1719a8338046a96bd",
+ "kit": "40357c967e22240509792623c54ffd4a61e044d3",
+ "llama_cpp": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+ "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "date": "2027-01-01T04:48:37Z"
+}
