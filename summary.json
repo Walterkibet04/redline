@@ -1,0 +1,24 @@
+{
+  "id": "own.memo.gemini-helium.12",
+  "task": "own-memo",
+  "model": "gemini-helium",
+  "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+  "agent": "809864534cce5168940034de1996197c1f28bfcf",
+  "result": "0 of 11 checks hold",
+  "used": {
+    "calls": 8,
+    "prompt_tokens": 187733,
+    "cached_tokens": 113988,
+    "completion_tokens": 45579,
+    "cost": 0.0,
+    "waited_seconds": 0,
+    "busy_answers": 8,
+    "broken_off": 4,
+    "refused": 2,
+    "sent": 20,
+    "replayed": 0
+  },
+  "wall_minutes": 14.1,
+  "commit": "4880aa8be3945b8af2081f814d5a4255b112cf00",
+  "attempt": 1
+}
