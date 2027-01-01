@@ -94,5 +94,31 @@
    "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
    "agent": "809864534cce5168940034de1996197c1f28bfcf"
   }
+ ],
+ "2027-01-05": [
+  {
+   "what": "memo",
+   "model": "gemini-4-hydrogen",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": "809864534cce5168940034de1996197c1f28bfcf"
+  },
+  {
+   "what": "memo",
+   "model": "gemini-helium",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  },
+  {
+   "what": "memo",
+   "model": "gemini-3.8-flash",
+   "calls": "20",
+   "minutes": "45",
+   "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+   "agent": ""
+  }
  ]
 }
