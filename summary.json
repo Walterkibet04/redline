@@ -1,0 +1,24 @@
+{
+  "id": "own.memo.gemini-4-hydrogen.12",
+  "task": "own-memo",
+  "model": "gemini-4-hydrogen",
+  "switches": "MAX_CALLS=18 MAX_ROUNDS=1 REVIEW_TURNS=5",
+  "agent": "",
+  "result": "10 of 11 checks hold",
+  "used": {
+    "calls": 14,
+    "prompt_tokens": 306109,
+    "cached_tokens": 165450,
+    "completion_tokens": 35320,
+    "cost": 0.0,
+    "waited_seconds": 73,
+    "busy_answers": 1,
+    "broken_off": 1,
+    "refused": 0,
+    "sent": 16,
+    "replayed": 0
+  },
+  "wall_minutes": 12.4,
+  "commit": "4880aa8be3945b8af2081f814d5a4255b112cf00",
+  "attempt": 1
+}
