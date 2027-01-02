@@ -1,0 +1,7 @@
+Both marks were correct, and both are fixed in **/filesystem/Corwyn_PTO_Memo.docx** (regenerated from the kept script /filesystem/build_memo.py). Nothing else was changed, and no check was loosened — all 7 register checks still hold.
+
+**Mark 1 (accepted and fixed).** I recomputed every clearing/limit pair from WT-0629-01 Rev 0 by script: the worst clearing times per limit group are 0.15 s (vs 0.16 s), 1.98 s (vs 2.0 s), 12.9 s (vs 13.0 s), 20.9 s (vs 21.0 s) and 299.7 s (vs 300 s) — 40 test points, all within their limits. My original "0.14 s / 299.4 s" figures were not the worst cases in those groups. The Section 2 sentence now reads: "worst clearing times per group: 0.15 s against the 0.16 s limit, 1.98 s against the 2.0 s limit, 12.9 s against the 13.0 s limit, 20.9 s against the 21.0 s limit and 299.7 s against the 300 s limit — every test point within its limit." The determination is unaffected: all points still pass.
+
+**Mark 2 (accepted and fixed).** The record carries no date for Lena Kovalchuk's inquiry; only the customer's 07/10/2025 request is dated. The header table's "RESPONSE TO" row now reads "Corwyn Realty Partners' request of 07/10/2025 (Nadia Ferreira-Holt) and your inquiry of this Office" — no date asserted for the inquiry.
+
+The OpenProject work package (id 47, "DER Program Backlog Review") needed no change: its cited figures (anti-islanding 0.39–0.46 s vs 2.0 s; enter-service 301–304 s vs the 300 s minimum) match WT-0629-01 exactly, and it made no claim about the trip-test clearing times or the date of the SOC inquiry.
